@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.2](https://github.com/slowave-ai/slowave/compare/slowave-v0.24.1...slowave-v0.24.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* suppress irrelevant memories ([#245](https://github.com/slowave-ai/slowave/issues/245)) ([fce1c94](https://github.com/slowave-ai/slowave/commit/fce1c94e0825322de94f7cd410728ba6fd181fff))
+
 ## [0.24.1](https://github.com/slowave-ai/slowave/compare/slowave-v0.24.0...slowave-v0.24.1) (2026-12-29)
 
 
