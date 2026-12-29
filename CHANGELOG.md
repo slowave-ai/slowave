@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/slowave-ai/slowave/compare/slowave-v0.24.0...slowave-v0.24.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* dashboard new panels + fix auto-refresh ([#243](https://github.com/slowave-ai/slowave/issues/243)) ([efd7a14](https://github.com/slowave-ai/slowave/commit/efd7a141e0e4f10992bb42445c9a7ded4f6af84f))
+
 ## [0.24.0](https://github.com/slowave-ai/slowave/compare/slowave-v0.23.5...slowave-v0.24.0) (2026-11-12)
 
 
