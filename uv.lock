@@ -1939,7 +1939,7 @@ requires-dist = [
     { name = "pytest-timeout", marker = "extra == 'test'", specifier = ">=2.3" },
     { name = "setuptools", marker = "extra == 'test'", specifier = ">=61" },
     { name = "starlette", specifier = ">=0.27" },
-    { name = "tokenizers", specifier = ">=0.20" },
+    { name = "tokenizers", specifier = ">=0.20,<1" },
     { name = "tomlkit", specifier = ">=0.13" },
     { name = "twine", marker = "extra == 'dev'" },
     { name = "uvicorn", specifier = ">=0.20" },

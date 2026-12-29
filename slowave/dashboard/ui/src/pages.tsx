@@ -1,4 +1,5 @@
 import { ActivityChartPanel } from "./ActivityTimeline";
+import { ReuseSection } from "./Reuse";
 import {
   Fragment,
   lazy,
@@ -510,6 +511,62 @@ function ReportedOutcomesCard({ summary }: { summary: Json }) {
   );
 }
 
+const memoryOutcomeCategories = [
+  { key: "used", label: "Used", color: "var(--success)" },
+  { key: "not_used", label: "Not used", color: "var(--muted)" },
+  { key: "irrelevant", label: "Irrelevant", color: "var(--warning)" },
+  { key: "stale", label: "Stale", color: "var(--danger)" },
+  { key: "neutral", label: "Other", color: "var(--border)" },
+];
+
+function MemoryOutcomesCard({ counts }: { counts?: Json }) {
+  // Older payloads have no outcome counts; render nothing rather than an empty card.
+  if (!counts) return null;
+  const total = memoryOutcomeCategories.reduce((sum, { key }) => sum + Number(counts[key] || 0), 0);
+  return (
+    <MetricCard
+      className="distribution-card"
+      title="Memory outcomes"
+      tooltip="Agent-reported outcome of each retrieved memory. Not used is neutral. Other = already known or unassessable. Deliveries without feedback are excluded."
+      value={
+        total === 0 ? (
+          <div className="muted">No assessed memories yet.</div>
+        ) : (
+        <div className="stage-distribution">
+          <div
+            className="distribution-bar"
+            role="img"
+            aria-label={memoryOutcomeCategories.map(({ key, label }) => `${label} ${formatCount(counts[key] || 0)}`).join(", ")}
+          >
+            {memoryOutcomeCategories.filter(({ key }) => Number(counts[key] || 0) > 0).map(({ key, label, color }) => (
+              <span
+                key={key}
+                style={{ width: `${total ? (Number(counts[key] || 0) / total) * 100 : 0}%`, backgroundColor: color }}
+                title={`${label}: ${formatCount(counts[key] || 0)} deliveries`}
+              />
+            ))}
+          </div>
+          <div className="distribution-legend memory-outcome-legend">
+            {memoryOutcomeCategories.map(({ key, label, color }) => {
+              const n = Number(counts[key] || 0);
+              return (
+                <span key={key}>
+                  <span className="legend-dot" style={{ backgroundColor: color }} />
+                  <span title={`${formatCount(n)} deliveries`}>{label} <strong>{total ? Math.round((n / total) * 100) : 0}%</strong></span>
+                </span>
+              );
+            })}
+          </div>
+          {Number(counts.missing || 0) > 0 && (
+            <div className="muted">{formatCount(counts.missing)} without feedback, not counted</div>
+          )}
+        </div>
+        )
+      }
+    />
+  );
+}
+
 function FocusedChart({
   data,
   kind,
@@ -794,6 +851,7 @@ export function HomePage({ location }: PageProps) {
                 <EmptyState title="No memory metrics available">Memory-health metrics will appear when the dashboard receives memory and retrieval data.</EmptyState>
               </Section>
             )}
+            {home.reuse && <ReuseSection data={home.reuse} />}
             <MemoryByScope breakdown={home.scope_breakdown} />
             {home.recent_changes?.length ? (
               <Section
@@ -1115,7 +1173,7 @@ export function MemoryPage({ location }: PageProps) {
     return () => clearTimeout(timer);
   }, [search]);
   const endpoint = `/api/schemas?states=${encodeURIComponent(states)}&scope=${encodeURIComponent(scope)}&sort=${sort}&dir=${dir}&page=${page}&per_page=50&q=${encodeURIComponent(debounced)}&hours=all&saved_from=${param(location, "saved_from")}&saved_to=${param(location, "saved_to")}`;
-  const request = useApi<Json>(endpoint);
+  const request = useApi<Json>(endpoint, { pollMs: refreshMs });
   const rows = request.data?.schemas || [];
   const pagination = request.data?.pagination || {
     page,
@@ -1682,6 +1740,7 @@ export function RetrievalPage({ location }: PageProps) {
   }, [search]);
   const request = useApi<Json>(
     `/api/retrievals?scope=${encodeURIComponent(scope)}&type=${type}&feedback=${feedback}&no_match=${noMatch}&returned=${returned}&contains=${contains}&include_internal=${includeInternal}&sort=${sort}&dir=${dir}&page=${page}&per_page=50&q=${encodeURIComponent(debounced)}&from=${param(location, "from")}&to=${param(location, "to")}&hours=${param(location, "hours", "all")}`,
+    { pollMs: refreshMs },
   );
   const rows = request.data?.retrievals || [];
   const summary = request.data?.summary || {};
@@ -1797,12 +1856,6 @@ export function RetrievalPage({ location }: PageProps) {
       ) : request.data ? (
         <>
           <div className="metric-card-grid" aria-label="Retrieval summary">
-            <MetricCard
-              title="Retrievals"
-              value={formatCount(summary.retrievals || 0)}
-              secondary={`${request.data.metrics?.task_starts || 0} Task starts · ${request.data.metrics?.additional_requests || 0} Additional requests`}
-              tooltip="Distinct recorded requests; continuations and retries retain the request identity."
-            />
             <RateMetricCard
               title="Retrieval match rate"
               numerator={
@@ -1837,6 +1890,7 @@ export function RetrievalPage({ location }: PageProps) {
             />
 
           </div>
+          <MemoryOutcomesCard counts={request.data.metrics?.memory_outcomes} />
           <FocusedChart data={request.data.metrics?.chart} kind="memory" tabs />
         </>
       ) : (
@@ -2136,6 +2190,7 @@ export function ProceduresPage({ location }: PageProps) {
   const visible = (id: string) => visibleColumns.includes(id);
   const request = useApi<Json>(
     `/api/procedural-memory?cohort=all&scope=${encodeURIComponent(scope)}&outcome=${outcome}&verification=${verification}&retrieved=${retrieved}&sort=${sort}&dir=${dir}&page=${page}&per_page=50&hours=all&saved_from=${param(location, "saved_from")}&saved_to=${param(location, "saved_to")}`,
+    { pollMs: refreshMs },
   );
   const rows = request.data?.procedures || [];
   const pagination = request.data?.pagination || {
@@ -3678,6 +3733,7 @@ export function GraphPage({ location }: PageProps) {
         updatedAt={graph.updatedAt}
         refreshing={graph.refreshing}
         onRefresh={graph.reload}
+        hideAutoRefresh
       />
       <InlineError
         error={graph.error}

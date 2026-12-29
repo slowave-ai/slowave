@@ -7,7 +7,10 @@ import sqlite3
 import statistics
 import time
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
 from typing import Any
+
+from slowave.dashboard.clients import schema_clients, session_clients
 
 MEMORY_ASSESSMENTS = frozenset(
     {"used", "not_used", "irrelevant", "already_known", "unassessable", "stale", "wrong"}
@@ -69,6 +72,139 @@ def assessed(item: dict[str, Any]) -> bool:
     return item["assessment"] in (
         MEMORY_ASSESSMENTS if item["target_kind"] == "memory" else PROCEDURE_ASSESSMENTS
     )
+
+
+def memory_outcome_counts(memory_items: list[dict[str, Any]]) -> dict[str, int]:
+    """Count assessed memory deliveries by agent-reported outcome.
+
+    ``already_known`` and ``unassessable`` are neutral and shown together;
+    ``wrong`` is a stale-class correction. Deliveries without feedback are
+    reported separately as ``missing`` rather than guessed into a bucket.
+    """
+    counts = {"used": 0, "not_used": 0, "irrelevant": 0, "stale": 0, "neutral": 0, "missing": 0}
+    for item in memory_items:
+        kind = item["assessment"]
+        if not assessed(item):
+            counts["missing"] += 1
+        elif kind in ("already_known", "unassessable"):
+            counts["neutral"] += 1
+        elif kind == "wrong":
+            counts["stale"] += 1
+        else:
+            counts[kind] += 1
+    return counts
+
+
+def reuse(conn: sqlite3.Connection, start: int, end: int, scope: str = "") -> dict[str, Any]:
+    """Home-only reuse views over the request window; kept out of the shared projection."""
+    where = "r.created_at >= ? AND r.created_at <= ?"
+    args: list[Any] = [start, end]
+    if scope:
+        where += " AND r.scope_id=?"
+        args.append(scope)
+    items = occasions(conn, where, args)
+    return {
+        "cross_client": cross_client_flow(conn, items),
+        "task_adoption": task_adoption(conn, items, start, end, scope),
+    }
+
+
+def _schema_number(item: dict[str, Any]) -> int | None:
+    try:
+        return int(str(item["target_id"])[4:])
+    except ValueError:
+        return None
+
+
+def cross_client_flow(conn: sqlite3.Connection, items: list[dict[str, Any]]) -> dict[str, Any]:
+    """Reported uses of knowledge that another client formed, grouped by source -> consumer.
+
+    A memory's source clients come from its evidence sessions; a procedure's from
+    the session it was recorded in. Attribution is a proxy: a consolidated memory
+    may blend evidence from several clients, in which case a use counts as
+    cross-client when the consumer is not among them.
+    """
+    consumers = session_clients(conn, {i["session_id"] for i in items if i["session_id"]})
+    used = [i for i in items if i["assessment"] == "used" and i["session_id"]]
+    memory_sources = schema_clients(
+        conn,
+        {n for i in used if i["target_kind"] == "memory" and (n := _schema_number(i)) is not None},
+    )
+    procedure_sources = session_clients(
+        conn,
+        {i["target_id"].removeprefix("proc_") for i in used if i["target_kind"] == "procedure"},
+    )
+    flows: Counter[tuple[str, str]] = Counter()
+    names: dict[str, str] = {}
+    tasks: set[str] = set()
+    total_uses = 0
+    for item in used:
+        target = consumers.get(str(item["session_id"]))
+        if not target:
+            continue
+        if item["target_kind"] == "memory":
+            sources = {
+                c["key"]: c["name"] for c in memory_sources.get(_schema_number(item) or -1, [])
+            }
+        else:
+            source = procedure_sources.get(item["target_id"].removeprefix("proc_"))
+            sources = {source["key"]: source["name"]} if source else {}
+        if not sources or target["key"] in sources:
+            continue
+        # Evidence can span clients: credit each source, count the use once in the totals.
+        for key in sources:
+            names[key], names[target["key"]] = sources[key], target["name"]
+            flows[(key, target["key"])] += 1
+        total_uses += 1
+        tasks.add(str(item["session_id"]))
+    return {
+        "clients": len({c["key"] for c in consumers.values() if c}),
+        "uses": total_uses,
+        "tasks": len(tasks),
+        "flows": [
+            {
+                "source": {"key": src, "name": names[src]},
+                "target": {"key": dst, "name": names[dst]},
+                "uses": n,
+            }
+            for (src, dst), n in flows.most_common()
+        ],
+    }
+
+
+def task_adoption(
+    conn: sqlite3.Connection, items: list[dict[str, Any]], start: int, end: int, scope: str
+) -> dict[str, Any]:
+    """Per period: tasks started, tasks delivered memory, tasks that reported using it."""
+    rows = conn.execute(
+        "SELECT id, started_ts FROM sessions WHERE started_ts <= ? AND started_ts >= ?"
+        + (" AND scope_id = ?" if scope else ""),
+        [end, start, *([scope] if scope else [])],
+    ).fetchall()
+    received = {i["session_id"] for i in items}
+    used = {i["session_id"] for i in items if i["assessment"] == "used"}
+    span_days = (end - min([start or end, *[int(r["started_ts"]) for r in rows]])) / 86400
+    monthly = span_days > 60
+
+    def period(ts: int) -> int:
+        day = datetime.fromtimestamp(ts, timezone.utc).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        day = day.replace(day=1) if monthly else day - timedelta(days=day.weekday())
+        return int(day.timestamp())
+
+    buckets: dict[int, dict[str, int]] = defaultdict(
+        lambda: {"tasks": 0, "receiving": 0, "using": 0}
+    )
+    for row in rows:
+        bucket = buckets[period(int(row["started_ts"]))]
+        bucket["tasks"] += 1
+        bucket["receiving"] += row["id"] in received
+        bucket["using"] += row["id"] in used
+    return {
+        "granularity": "month" if monthly else "week",
+        "periods": [{"start": ts, **buckets[ts]} for ts in sorted(buckets)],
+    }
 
 
 def _memory_matches(target_id: str, record: dict[str, Any], query: str) -> bool:
@@ -225,6 +361,7 @@ def projection(
         irrelevant=sum(i["assessment"] == "irrelevant" for i in memory_items),
         assessed_memory_deliveries=sum(assessed(i) for i in memory_items),
         missing_memory_feedback=sum(not assessed(i) for i in memory_items),
+        memory_outcomes=memory_outcome_counts(memory_items),
     )
     used_procedures = [
         i

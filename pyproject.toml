@@ -28,7 +28,7 @@ dependencies = [
   "faiss-cpu>=1.7",
   "click>=8.1,<9",
   "onnxruntime>=1.19",
-  "tokenizers>=0.20",
+  "tokenizers>=0.20,<1",
   "huggingface-hub>=0.16",
   # All five ``slowave_*`` lifecycle tools publish canonical input schemas
   # through FastMCP's tool registry while retaining handler-owned structured
