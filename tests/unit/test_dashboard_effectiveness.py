@@ -408,3 +408,178 @@ def test_dashboard_feedback_uses_latest_accepted_per_target(tmp_path: Path) -> N
     assert by_id["sch_1"]["assessment"] == "irrelevant"
     assert by_id["proc_1"]["assessment"] == "not_used"
     assert by_id["proc_1"]["effect"] == "no_effect"
+
+
+def test_retrieval_detail_reports_the_trace_ranking_fields(tmp_path: Path) -> None:
+    path = tmp_path / "detail.sqlite3"
+    connection = _seed(path)
+    connection.execute(
+        "CREATE TABLE retrieval_trace_runs "
+        "(retrieval_id TEXT PRIMARY KEY, applicability_status TEXT, policy_fallback TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO retrieval_trace_runs VALUES "
+        "('ctx_visible', 'no_model_encoder', 'no_model_encoder')"
+    )
+    connection.commit()
+    connection.close()
+
+    detail = _retrieval_detail(str(path), "ctx_visible")
+    assert detail["retrieval"]["applicability_status"] == "no_model_encoder"
+    assert detail["retrieval"]["policy_fallback"] == "no_model_encoder"
+
+
+def test_retrieval_detail_tolerates_a_database_without_trace_tables(tmp_path: Path) -> None:
+    path = tmp_path / "detail.sqlite3"
+    _seed(path).close()
+    detail = _retrieval_detail(str(path), "ctx_visible")
+    assert "policy_fallback" not in detail["retrieval"]
+
+
+def test_memory_outcomes_bucket_reported_assessments(tmp_path: Path) -> None:
+    path = tmp_path / "outcomes.sqlite3"
+    _seed(path).close()
+
+    outcomes = _effectiveness_payload(str(path), {})["memory_outcomes"]
+
+    # sch_3 was delivered without feedback: reported as missing, not guessed into a bucket.
+    assert outcomes == {
+        "used": 1,
+        "not_used": 0,
+        "irrelevant": 1,
+        "stale": 0,
+        "neutral": 0,
+        "missing": 1,
+    }
+
+
+def test_memory_outcome_counts_groups_neutral_and_stale_classes() -> None:
+    from slowave.dashboard.metrics import memory_outcome_counts
+
+    def item(assessment):
+        return {"target_kind": "memory", "assessment": assessment}
+
+    counts = memory_outcome_counts(
+        [
+            item("used"),
+            item("already_known"),
+            item("unassessable"),
+            item("stale"),
+            item("wrong"),
+            item(None),
+            item("garbage"),
+        ]
+    )
+
+    assert counts == {
+        "used": 1,
+        "not_used": 0,
+        "irrelevant": 0,
+        "stale": 2,
+        "neutral": 2,
+        "missing": 2,
+    }
+
+
+def _item(session_id: str, kind: str, target_id: str, assessment: str | None) -> dict:
+    return {
+        "session_id": session_id,
+        "target_kind": kind,
+        "target_id": target_id,
+        "assessment": assessment,
+    }
+
+
+def test_cross_client_flow_counts_only_uses_of_another_clients_procedures(tmp_path: Path) -> None:
+    from slowave.dashboard.metrics import cross_client_flow
+
+    connection = _database(tmp_path / "flow.sqlite3")
+    connection.executemany(
+        "INSERT INTO sessions (id, agent, scope_id, started_ts) VALUES (?, ?, 'project:demo', 100)",
+        [
+            ("sess_src", "mcp:claude-code"),
+            ("sess_codex", "mcp:codex"),
+            ("sess_self", "mcp:claude-code"),
+        ],
+    )
+    items = [
+        _item("sess_codex", "procedure", "proc_sess_src", "used"),  # Claude Code -> Codex
+        _item("sess_codex", "procedure", "proc_sess_src", "not_used"),  # not a reported use
+        _item("sess_self", "procedure", "proc_sess_src", "used"),  # same client: not cross-client
+    ]
+
+    flow = cross_client_flow(connection, items)
+
+    assert flow["clients"] == 2
+    assert flow["uses"] == 1 and flow["tasks"] == 1
+    assert [(f["source"]["key"], f["target"]["key"], f["uses"]) for f in flow["flows"]] == [
+        ("claude-code", "codex", 1)
+    ]
+
+
+def test_task_adoption_groups_tasks_by_period_and_counts_receiving_and_using(
+    tmp_path: Path,
+) -> None:
+    from slowave.dashboard.metrics import task_adoption
+
+    connection = _database(tmp_path / "adoption.sqlite3")
+    day = 86400
+    jan, feb = 1767225600, 1769904000  # 2026-01-01 and 2026-02-01 UTC
+    connection.executemany(
+        "INSERT INTO sessions (id, agent, scope_id, started_ts) VALUES (?, 'mcp:codex', 'p', ?)",
+        [("a", jan), ("b", jan + day), ("c", jan + 2 * day), ("d", feb)],
+    )
+    items = [_item("a", "memory", "sch_1", "used"), _item("b", "memory", "sch_2", "not_used")]
+
+    result = task_adoption(connection, items, jan, feb + 90 * day, "")
+
+    assert result["granularity"] == "month"
+    assert [(p["tasks"], p["receiving"], p["using"]) for p in result["periods"]] == [
+        (3, 2, 1),
+        (1, 0, 0),
+    ]
+
+
+def test_cross_client_flow_credits_each_source_and_tolerates_bad_memory_ids(
+    tmp_path: Path,
+) -> None:
+    from slowave.dashboard.metrics import cross_client_flow
+
+    connection = _database(tmp_path / "multi.sqlite3")
+    connection.executemany(
+        "INSERT INTO sessions (id, agent, scope_id, started_ts) VALUES (?, ?, 'p', 100)",
+        [("sess_cc", "mcp:claude-code"), ("sess_cx", "mcp:codex"), ("sess_cl", "mcp:cline")],
+    )
+    flow = cross_client_flow(
+        connection,
+        [
+            _item("sess_cl", "procedure", "proc_sess_cc", "used"),
+            _item("sess_cx", "memory", "sch_12abc", "used"),  # malformed id must not raise
+        ],
+    )
+    assert flow["uses"] == 1
+    assert [(f["source"]["key"], f["target"]["key"]) for f in flow["flows"]] == [
+        ("claude-code", "cline")
+    ]
+
+
+def test_task_adoption_uses_weekly_buckets_for_short_ranges(tmp_path: Path) -> None:
+    from slowave.dashboard.metrics import task_adoption
+
+    connection = _database(tmp_path / "weekly.sqlite3")
+    monday = 1767571200  # 2026-01-05 UTC, a Monday
+    connection.executemany(
+        "INSERT INTO sessions (id, agent, scope_id, started_ts) VALUES (?, 'mcp:codex', 'p', ?)",
+        [("a", monday + 3 * 86400), ("b", monday + 8 * 86400)],
+    )
+    result = task_adoption(connection, [], monday, monday + 14 * 86400, "")
+    assert result["granularity"] == "week"
+    assert [p["start"] for p in result["periods"]] == [monday, monday + 7 * 86400]
+
+
+def test_reuse_fields_stay_out_of_the_shared_projection(tmp_path: Path) -> None:
+    from slowave.dashboard.metrics import projection, reuse
+
+    connection = _seed(tmp_path / "gate.sqlite3")
+    assert "cross_client" not in projection(connection, {})
+    assert {"cross_client", "task_adoption"} == reuse(connection, 0, 10_000).keys()

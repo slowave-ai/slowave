@@ -37,6 +37,7 @@ from slowave.dashboard.metrics import (
     occasions,
     projection,
 )
+from slowave.dashboard.metrics import reuse as reuse_metrics
 from slowave.lifecycle import LIFECYCLE_VERSION
 from slowave.mcp.activation_catalog import DEFAULT_MEMORY_PAGE_SIZE
 
@@ -2724,6 +2725,10 @@ def _home_payload(db_path: str, qs: dict[str, list[str]]) -> dict[str, Any]:
         effectiveness_qs["to"] = [str(now)]
         metrics = _effectiveness_payload(db_path, effectiveness_qs)
         base["effectiveness"] = metrics
+        try:
+            base["reuse"] = reuse_metrics(conn, since, now, scope)
+        except sqlite3.Error:
+            base["reuse"] = {}
         base["activity"] = metrics.get("chart", {})
         base["at_a_glance"] = {
             "current_memories": metrics.get("memory_total"),
@@ -3137,6 +3142,19 @@ def _retrieval_detail(db_path: str, retrieval_id: str) -> dict[str, Any]:
         retrieval["topics"] = _json_list(retrieval.pop("topics_json", "[]"))
         retrieval["entities"] = _json_list(retrieval.pop("entities_json", "[]"))
         retrieval["is_internal"] = _is_lifecycle_hook_query(retrieval.get("query"))
+        # Calibrated-admission telemetry is opt-in and stored in the trace tables;
+        # databases older than those columns must not break the drawer.
+        try:
+            trace = conn.execute(
+                "SELECT applicability_status, policy_fallback FROM retrieval_trace_runs "
+                "WHERE retrieval_id = ?",
+                (retrieval_id,),
+            ).fetchone()
+        except sqlite3.OperationalError:
+            trace = None
+        if trace is not None:
+            retrieval["applicability_status"] = trace["applicability_status"]
+            retrieval["policy_fallback"] = trace["policy_fallback"]
         delivered = occasions(conn, "r.context_id = ?", [retrieval_id])
         retrieval["exposed_count"] = len(delivered)
         retrieval["usage_by_kind"] = {}

@@ -2526,3 +2526,37 @@ table code { font: var(--fs-xs)/16px var(--mono); }
 .retrieval-usage-value { grid-column: 3; }
 .retrieval-usage-track { grid-column: 1 / -1; }
 td.retrieval-usage-cell { min-width: 140px; }
+
+.memory-outcome-legend { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.memory-outcome-legend .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.memory-outcome-legend strong { font-size: inherit; font-weight: 600; margin-left: 2px; }
+
+.reuse-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.reuse-grid > :only-child { grid-column: 1 / -1; }
+.reuse-chart { width: 100%; }
+.reuse-chart svg { width: 100%; height: auto; display: block; }
+.reuse-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 8px; font-size: 12px; font-weight: 400; }
+.reuse-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.reuse-legend strong { font-size: inherit; font-weight: 600; }
+.reuse-flow-total { font-size: 12px; margin-top: 8px; }
+.reuse-matrix-wrap { width: 100%; overflow-x: auto; }
+.reuse-matrix { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 13px; font-weight: 400; table-layout: fixed; }
+.reuse-matrix th, .reuse-matrix td { padding: 6px 4px; text-align: center; border-radius: 4px; font-variant-numeric: tabular-nums; overflow: hidden; }
+.reuse-matrix thead th { font-weight: 400; }
+.reuse-matrix tbody th { text-align: left; font-weight: 400; }
+.reuse-matrix .reuse-matrix-corner { text-align: left; font-size: 11px; color: var(--muted); width: 96px; }
+.reuse-matrix td { background: var(--subtle); font-weight: 600; }
+.reuse-matrix td.reuse-matrix-self { color: var(--muted); font-weight: 400; background: transparent; }
+.reuse-matrix.is-compact .reuse-matrix-corner { width: 56px; font-size: 10px; }
+.reuse-matrix .client-badge { justify-content: center; max-width: 100%; }
+.reuse-matrix tbody th .client-badge { justify-content: flex-start; }
+@media (max-width: 900px) { .reuse-grid { grid-template-columns: 1fr; } }
+.reuse-flow > .client-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reuse-matrix.is-compact th, .reuse-matrix.is-compact td { padding: 3px 2px; }
+.reuse-matrix .reuse-matrix-corner { white-space: nowrap; }
+.reuse-matrix th { text-transform: none; letter-spacing: normal; font-size: 13px; color: var(--text); }
+.reuse-matrix .reuse-matrix-corner { width: 140px; text-transform: none; }
+.reuse-matrix.is-compact .reuse-matrix-corner { width: 64px; }
+.reuse-matrix tbody td { height: 40px; }
+.reuse-matrix.is-compact tbody td { height: 32px; }
+.reuse-single { font-size: 13px; font-weight: 400; color: var(--muted); padding: 24px 0 8px; }
