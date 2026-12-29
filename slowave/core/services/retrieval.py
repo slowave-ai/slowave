@@ -900,13 +900,14 @@ class RetrievalService:
         )
         probability = admission_v2.cheap_probability(features)
         status = "applied"
-        # Evidence affects ranking only for a matching cue, scope and pathway.
+        from slowave.core.services.retrieval_access import RetrievalAccessPolicy
+
+        policy = RetrievalAccessPolicy(self.db)
+        # Cue evidence affects ranking only for a matching cue, scope and pathway.
         # Constraint/warning memories are exempt: repeated negative feedback
         # must not make a preventive safety rule disappear from the catalog.
         if access_cue_embedding is not None:
-            from slowave.core.services.retrieval_access import RetrievalAccessPolicy
-
-            strengths = RetrievalAccessPolicy(self.db).inhibition_by_schema(
+            strengths = policy.inhibition_by_schema(
                 schema_ids=[candidate.memory_id for candidate in pool],
                 cue_embedding=access_cue_embedding,
                 scope_id=access_scope,
@@ -915,6 +916,14 @@ class RetrievalService:
             for index, candidate in enumerate(pool):
                 if candidate.schema_class not in {"constraint", "warning"}:
                     probability[index] *= 1.0 - strengths.get(candidate.memory_id, 0.0)
+        # Deliberate recall is the agent asking explicitly, so it still reaches
+        # memories that automatic activation has stopped offering.
+        if not recall:
+            rejection = policy.rejection_strengths(
+                {candidate.memory_id: candidate.schema_class for candidate in pool}
+            )
+            for index, candidate in enumerate(pool):
+                probability[index] *= 1.0 - rejection.get(candidate.memory_id, 0.0)
         chosen = (
             admission_v2.admit(
                 probability,
