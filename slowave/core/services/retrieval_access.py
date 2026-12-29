@@ -24,9 +24,14 @@ class RetrievalAccessPolicyConfig:
     around 0.36 on real data, so the historical 0.90 never fired; this default is
     calibrated to the observed distribution instead of to an outcome.
 
-    ``scope_*`` adds a bounded prior for memories repeatedly marked irrelevant in
-    one scope and never used there. It disappears as soon as the memory is used
-    in that scope, and constraint/warning memories are exempt downstream.
+    ``rejection_*`` suppresses, during automatic activation, a memory that agents
+    keep rejecting: at least ``rejection_min_irrelevant`` irrelevant marks and no
+    more than ``rejection_max_used_ratio`` uses per irrelevant mark. A ratio,
+    rather than "never used", is what catches a memory used 3 times and rejected
+    36. Warnings are only demoted, by ``warning_*``, because a rarely useful
+    warning can still prevent a costly mistake; constraints are never touched.
+    The defaults come from a chronological replay of real feedback (Dec 2026):
+    about 22% of irrelevant exposures removed for under 1% of uses lost.
     """
 
     cue_match_threshold: float = 0.75
@@ -34,9 +39,11 @@ class RetrievalAccessPolicyConfig:
     inhibition_per_net_negative: float = 0.35
     inhibition_cap: float = 0.70
     direct_override_threshold: float = 0.95
-    scope_negative_threshold: int = 3
-    scope_inhibition_per_net: float = 0.15
-    scope_inhibition_cap: float = 0.20
+    rejection_min_irrelevant: int = 5
+    rejection_max_used_ratio: float = 0.25
+    warning_min_irrelevant: int = 3
+    warning_irrelevant_rate_floor: float = 0.5
+    warning_inhibition_cap: float = 0.6
 
 
 INHIBITION_ENV = "SLOWAVE_FEEDBACK_INHIBITION"
@@ -53,7 +60,7 @@ def inhibition_enabled() -> bool:
 
 
 class RetrievalAccessPolicy:
-    """Read-only, cue- and pathway-specific hypothetical access evaluator."""
+    """Read-only access evaluator: cue-matched evidence and repeated-rejection counts."""
 
     def __init__(self, db: SQLiteDB, config: RetrievalAccessPolicyConfig | None = None):
         self.db = db
@@ -120,65 +127,58 @@ class RetrievalAccessPolicy:
             )
             if sid not in best or similarity > best[sid][0]:
                 best[sid] = similarity, strength
-        cue_strength = {sid: score[1] for sid, score in best.items() if score[1] > 0}
-        prior = self.scope_negative_prior(
-            schema_ids=schema_ids, scope_id=scope_id, pathway=pathway, before_ts=before_ts
-        )
-        if not prior:
-            return cue_strength
-        combined: dict[int, float] = {}
-        for sid in set(cue_strength) | set(prior):
-            total = cue_strength.get(sid, 0.0) + prior.get(sid, 0.0)
-            total = min(max(self.config.inhibition_cap, self.config.scope_inhibition_cap), total)
-            if total > 0:
-                combined[sid] = total
-        return combined
+        return {sid: score[1] for sid, score in best.items() if score[1] > 0}
 
-    def scope_negative_prior(
-        self,
-        *,
-        schema_ids: list[int],
-        scope_id: str | None,
-        pathway: str = "direct",
-        before_ts: int | None = None,
-    ) -> dict[int, float]:
-        """Bounded demotion for memories repeatedly rejected and never used here.
+    def rejection_strengths(self, schema_classes: dict[int, str | None]) -> dict[int, float]:
+        """Inhibition for memories that agents keep marking irrelevant.
 
-        Cue-specific evidence is sparse: most memories gather one cue's worth of
-        feedback, and cross-cue similarity stays low, so a cue match alone almost
-        never fires on real data. This prior aggregates a memory's negative
-        evidence inside one scope, requires a run of rejections, and switches off
-        entirely once the memory has ever been used in that scope, so a single
-        ``used`` restores it.
+        ``schema_classes`` maps each candidate memory id to its schema class.
+        Counts span every retrieval and scope, using each retrieval's latest
+        effective assessment; a ``used`` whose effect was ``harmed`` is not
+        counted as a use.
         """
-        if not schema_ids or scope_id is None:
+        candidates = [sid for sid, kind in schema_classes.items() if kind != "constraint"]
+        if not candidates or not inhibition_enabled():
             return {}
-        marks = ",".join("?" for _ in schema_ids)
-        sql = (
-            "SELECT e.schema_id, SUM(e.irrelevant_count) AS negative, "
-            "SUM(e.useful_count) AS positive FROM schema_retrieval_evidence e "
-            "JOIN retrieval_cue_prototypes c ON c.id = e.cue_prototype_id "
-            "WHERE e.schema_id IN (" + marks + ") AND e.pathway = ? AND c.scope_id IS ? "
-        )
-        params: tuple = (*schema_ids, pathway, scope_id)
-        if before_ts is not None:
-            sql += "AND e.updated_at <= ? "
-            params = (*params, int(before_ts))
-        rows = self.db.connect().execute(sql + "GROUP BY e.schema_id", params).fetchall()
-        prior: dict[int, float] = {}
-        for row in rows:
-            positive = int(row["positive"] or 0)
-            if positive:
-                continue
-            net = int(row["negative"] or 0)
-            strength = min(
-                self.config.scope_inhibition_cap,
-                max(0, net - self.config.scope_negative_threshold + 1)
-                * self.config.scope_inhibition_per_net,
+        marks = ",".join("?" for _ in candidates)
+        rows = (
+            self.db.connect()
+            .execute(
+                "SELECT f.target_id, "
+                "SUM(f.assessment = 'irrelevant') AS irrelevant, "
+                "SUM(f.assessment = 'used' AND COALESCE(f.effect, '') != 'harmed') AS used "
+                "FROM feedback_events f WHERE f.target_kind = 'memory' "
+                "AND f.target_id IN (" + marks + ") AND " + effective_feedback_sql() + " "
+                "GROUP BY f.target_id",
+                tuple(f"sch_{sid}" for sid in candidates),
             )
+            .fetchall()
+        )
+        strengths: dict[int, float] = {}
+        for row in rows:
+            sid = int(str(row["target_id"]).removeprefix("sch_"))
+            irrelevant, used = int(row["irrelevant"]), int(row["used"])
+            if schema_classes[sid] == "warning":
+                strength = self._warning_strength(irrelevant=irrelevant, used=used)
+            elif (
+                irrelevant >= self.config.rejection_min_irrelevant
+                and used <= irrelevant * self.config.rejection_max_used_ratio
+            ):
+                strength = 1.0
+            else:
+                strength = 0.0
             if strength > 0:
-                prior[int(row["schema_id"])] = strength
-        return prior
+                strengths[sid] = strength
+        return strengths
+
+    def _warning_strength(self, *, irrelevant: int, used: int) -> float:
+        """Graded demotion from the Beta(1, 1)-smoothed irrelevant rate."""
+        if irrelevant < self.config.warning_min_irrelevant:
+            return 0.0
+        rate = (irrelevant + 1) / (irrelevant + used + 2)
+        floor = self.config.warning_irrelevant_rate_floor
+        excess = max(0.0, (rate - floor) / (1.0 - floor))
+        return self.config.warning_inhibition_cap * excess
 
     def evaluate(
         self,
