@@ -156,6 +156,66 @@ def _antigravity_status() -> ClientStatus:
     return status
 
 
+def _pi_status() -> ClientStatus:
+    """Validate the daemon connection, tool exposure and user instructions."""
+    from slowave.cli.setup import (
+        _detect_lifecycle_version,
+        _lifecycle_block,
+        _lifecycle_block_up_to_date,
+        _pi_agent_dir,
+        _pi_instructions_path,
+        _pi_mcp_config_path,
+    )
+    from slowave.core.paths import daemon_port
+
+    status = ClientStatus(name="Pi")
+    warnings: list[str] = []
+    path = _pi_mcp_config_path()
+    expected_url = f"http://127.0.0.1:{daemon_port()}/mcp"
+    try:
+        entry = json.loads(path.read_text(encoding="utf-8"))["mcpServers"]["slowave"]
+        status.mcp_configured = (
+            isinstance(entry, dict)
+            and entry.get("url") == expected_url
+            and entry.get("type", "http") in ("http", "streamable-http")
+            and "command" not in entry
+        )
+        if not status.mcp_configured:
+            warnings.append("MCP transport/URL differs from this installation; run slowave setup")
+        if isinstance(entry, dict):
+            if entry.get("enabled") is False:
+                warnings.append("Slowave MCP server is disabled; enable it with /mcp in Pi")
+            overrides = entry.get("toolExposure", {})
+            if entry.get("exposure") != "direct" or (
+                not isinstance(overrides, dict)
+                or any(value != "direct" for value in overrides.values())
+            ):
+                warnings.append(
+                    f'Slowave tools are not all shown to the model; set "exposure": "direct" in {path}'
+                )
+    except FileNotFoundError:
+        warnings.append("MCP configuration missing; run slowave setup --client pi")
+    except (OSError, ValueError, TypeError, KeyError):
+        warnings.append(f"invalid or missing slowave MCP entry in {path}; repair it then run setup")
+    try:
+        text = _pi_instructions_path().read_text(encoding="utf-8")
+        status.lifecycle_version = _detect_lifecycle_version(text)
+        status.lifecycle_enabled = _lifecycle_block_up_to_date(text, _lifecycle_block("pi"))
+    except (OSError, UnicodeError):
+        pass
+    override = _pi_agent_dir() / "AGENTS.override.md"
+    if not status.lifecycle_enabled:
+        warnings.append(
+            "global lifecycle instructions missing, unreadable or stale; run slowave setup"
+        )
+    elif override.is_file():
+        # Pi loads only the override, so the injected block is never read.
+        status.lifecycle_enabled = False
+        warnings.append(f"{override} hides the lifecycle instructions; merge or remove it")
+    status.configuration_warning = "; ".join(warnings) or None
+    return status
+
+
 def _cursor_mcp_config_path() -> Path:
     return Path.home() / ".cursor" / "mcp.json"
 
@@ -373,6 +433,8 @@ def get_client_statuses() -> dict[str, ClientStatus]:
             statuses["antigravity"] = _antigravity_status()
         if _is_client_detected(_clients_for("copilot")[0]):
             statuses["copilot"] = _copilot_status()
+        if _is_client_detected(_clients_for("pi")[0]):
+            statuses["pi"] = _pi_status()
     except ImportError:
         pass
 

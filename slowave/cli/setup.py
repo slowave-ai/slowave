@@ -417,6 +417,53 @@ def _copilot_settings_path() -> Path:
     return _copilot_home() / "settings.json"
 
 
+def _pi_agent_dir() -> Path:
+    """Pi user configuration — respects PI_CODING_AGENT_DIR."""
+    configured = os.environ.get("PI_CODING_AGENT_DIR")
+    return Path(configured).expanduser() if configured else _home() / ".pi" / "agent"
+
+
+def _pi_mcp_config_path() -> Path:
+    return _pi_agent_dir() / "mcp.json"
+
+
+def _pi_instructions_candidates() -> list[Path]:
+    """Every Pi context file setup can write to, in Pi's order of precedence."""
+    return [_pi_agent_dir() / name for name in ("AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD")]
+
+
+def _pi_instructions_path() -> Path:
+    """The user context file Pi loads from its agent directory.
+
+    Pi reads only the first of AGENTS.md, AGENTS.MD, CLAUDE.md, CLAUDE.MD, so
+    creating AGENTS.md beside an existing CLAUDE.md would hide the user's own
+    instructions. AGENTS.override.md also wins, but is reported by doctor
+    instead of edited, as for Codex.
+    """
+    candidates = _pi_instructions_candidates()
+    return next((path for path in candidates if path.is_file()), candidates[0])
+
+
+def _pi_on_path() -> bool:
+    """Whether ``pi`` on PATH is the Pi coding agent and not another program.
+
+    npm links the command into the package on macOS and Linux, and writes a
+    small script naming the package on Windows.
+    """
+    found = shutil.which("pi")
+    if found is None:
+        return False
+    package = "pi-coding-agent"
+    try:
+        resolved = Path(found).resolve()
+        if package in resolved.as_posix():
+            return True
+        with resolved.open("rb") as launcher:
+            return package.encode() in launcher.read(4096)
+    except OSError:
+        return False
+
+
 # ---------------------------------------------------------------------------
 # ClientSpec — single source of truth for every supported client
 # ---------------------------------------------------------------------------
@@ -439,6 +486,10 @@ class ClientSpec:
                 Callable[[], Path] | None — the markdown/rules file to
                 auto-inject the lifecycle block into.
                 None means injection is manual (see manual_note).
+    lifecycle_cleanup_paths
+                Callable[[], list[Path]] | None — every file the block may have
+                been written to, when ``lifecycle_path`` can change over time.
+                None means cleanup only needs ``lifecycle_path``.
     lifecycle_agent
                 Agent-name token passed to ``_lifecycle_block()``.
     manual_lifecycle
@@ -463,6 +514,7 @@ class ClientSpec:
     manual_note: str = ""
     require_dir_exists: bool = False
     restart_note: str = ""
+    lifecycle_cleanup_paths: Any = None  # Callable[[], list[Path]] | None
 
 
 def _clients() -> list[ClientSpec]:
@@ -572,6 +624,16 @@ def _clients() -> list[ClientSpec]:
             require_dir_exists=True,
             restart_note="Restart Copilot CLI to load MCP tools and personal instructions.",
         ),
+        ClientSpec(
+            key="pi",
+            label="Pi",
+            mcp_path=_pi_mcp_config_path,
+            lifecycle_path=_pi_instructions_path,
+            lifecycle_agent="pi",
+            lifecycle_cleanup_paths=_pi_instructions_candidates,
+            require_dir_exists=True,
+            restart_note="Restart Pi, or run /reload, to apply changes.",
+        ),
     ]
 
 
@@ -606,6 +668,9 @@ def _is_client_detected(spec: ClientSpec) -> bool:
     if spec.key == "copilot":
         # Fresh CLI installs need not have created their user directory yet.
         return _copilot_home().is_dir() or shutil.which("copilot") is not None
+    if spec.key == "pi":
+        # An npm install creates no agent directory until Pi first runs.
+        return _pi_agent_dir().is_dir() or _pi_on_path()
     return spec.mcp_path().parent.exists()
 
 
@@ -877,6 +942,36 @@ def _patch_copilot_mcp(
         want.pop(key, None)
     want.update(type="http", url=url)
     want.setdefault("tools", ["*"])
+    if "slowave" in servers and existing == want:
+        return config, False
+    config.setdefault("mcpServers", {})["slowave"] = want
+    return config, True
+
+
+def _patch_pi_mcp(
+    config: dict[str, Any],
+    url: str = "http://127.0.0.1:8766/mcp",
+) -> tuple[dict[str, Any], bool]:
+    """Configure Pi's streamable HTTP transport while retaining user options.
+
+    Pi hides MCP tools behind its ``codemode`` tool by default. The lifecycle
+    needs the model to see all five, so new entries use ``direct`` exposure. An
+    explicit exposure or disabled state is preserved; diagnostics warns about it.
+    """
+    if not isinstance(config, dict):
+        raise click.ClickException("Pi MCP configuration must be a JSON object.")
+    servers = config.get("mcpServers", {})
+    if not isinstance(servers, dict):
+        raise click.ClickException("Pi mcpServers must be a JSON object.")
+    existing = servers.get("slowave", {})
+    if not isinstance(existing, dict):
+        raise click.ClickException("Pi mcpServers.slowave must be a JSON object.")
+    want = dict(existing)
+    # Pi infers HTTP from url, and rejects entries that still name stdio or SSE.
+    for key in ("command", "args", "env", "cwd", "type"):
+        want.pop(key, None)
+    want["url"] = url
+    want.setdefault("exposure", "direct")
     if "slowave" in servers and existing == want:
         return config, False
     config.setdefault("mcpServers", {})["slowave"] = want
@@ -1847,6 +1942,8 @@ def _build_summary(
             _, changed_mcp = _patch_antigravity_mcp(cfg, mcp_url)
         elif spec.key == "copilot":
             _, changed_mcp = _patch_copilot_mcp(cfg, mcp_url)
+        elif spec.key == "pi":
+            _, changed_mcp = _patch_pi_mcp(cfg, mcp_url)
         else:
             _, changed_mcp = _patch_mcp_servers(
                 cfg,
@@ -2061,7 +2158,7 @@ def setup_cmd(
     force: bool = False,
     verbose: bool = False,
 ) -> None:
-    """One-command post-install wiring for Claude Code, Copilot CLI, Codex, Cursor, OpenCode, Antigravity, Windsurf, Cline, and Claude Desktop.
+    """One-command post-install wiring for Claude Code, Copilot CLI, Codex, Cursor, OpenCode, Antigravity, Windsurf, Cline, Pi, and Claude Desktop.
 
     Configures every detected client to connect to the Slowave HTTP MCP daemon
     at http://127.0.0.1:8766/mcp.  The daemon and background worker start
@@ -2221,6 +2318,8 @@ def setup_cmd(
                 cfg, mcp_changed = _patch_antigravity_mcp(cfg, mcp_url)
             elif spec.key == "copilot":
                 cfg, mcp_changed = _patch_copilot_mcp(cfg, mcp_url)
+            elif spec.key == "pi":
+                cfg, mcp_changed = _patch_pi_mcp(cfg, mcp_url)
             else:
                 cfg, mcp_changed = _patch_mcp_servers(
                     cfg,

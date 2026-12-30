@@ -338,6 +338,7 @@ To configure a single client, or to find client-specific details:
 | Antigravity | [integrations/antigravity/README.md](../integrations/antigravity/README.md) |
 | Windsurf | [integrations/windsurf/README.md](../integrations/windsurf/README.md) |
 | Cline | [integrations/cline/README.md](../integrations/cline/README.md) |
+| Pi | [integrations/pi/README.md](../integrations/pi/README.md) |
 | Claude Desktop ¹ | [integrations/claude-desktop/README.md](../integrations/claude-desktop/README.md) |
 
 ¹ requires one manual paste after setup
@@ -352,7 +353,7 @@ rerun setup and refresh/restart the client to load current tool definitions.
 | Action | Clients | Detail |
 |---|---|---|
 | MCP config | All | Patches each client's MCP config so `slowave_*` tools appear |
-| Lifecycle instructions | Claude Code, Copilot CLI, Codex, OpenCode, Windsurf, Cline | Injects the mandatory Slowave block automatically |
+| Lifecycle instructions | Claude Code, Copilot CLI, Codex, OpenCode, Antigravity, Windsurf, Cline, Pi | Injects the mandatory Slowave block automatically |
 | Lifecycle instructions | Claude Desktop, Cursor | Prints the block to paste — requires one manual step |
 | HTTP daemon | All | Installs as launchd/systemd/Task Scheduler — auto-starts |
 | Background worker | All | Installs as launchd/systemd/Task Scheduler — consolidates events |
@@ -361,7 +362,7 @@ rerun setup and refresh/restart the client to load current tool definitions.
 Options:
 
 ```
-slowave setup --client [claude-code|copilot|codex|cursor|opencode|antigravity|windsurf|cline|claude-desktop|all]
+slowave setup --client [claude-code|copilot|codex|cursor|opencode|antigravity|windsurf|cline|pi|claude-desktop|all]
               --no-worker       # skip daemon, worker, and backup registration
               --dry-run         # preview without writing
 ```
@@ -382,6 +383,7 @@ slowave setup --client [claude-code|copilot|codex|cursor|opencode|antigravity|wi
 | Antigravity | `agy` or `antigravity` on PATH, an existing Antigravity directory or global MCP config |
 | Windsurf | `~/.codeium/windsurf/` exists |
 | Cline | `~/.cline/` (CLI/TUI) or `~/Library/Application Support/Code/.../cline_mcp_settings.json` parent exists |
+| Pi | `~/.pi/agent/` (or `$PI_CODING_AGENT_DIR`) exists, or the Pi coding agent's `pi` command is on PATH |
 | Claude Desktop | `~/Library/Application Support/Claude/` (macOS) or equivalent exists |
 
 Clients not detected are omitted from automatic setup. Explicit `--client copilot`
@@ -668,6 +670,7 @@ url = "http://127.0.0.1:8766/mcp"
 | Antigravity | `~/.gemini/config/mcp_config.json` (`serverUrl` for HTTP) |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 | Cline (VS Code / Cursor) | `.../cline_mcp_settings.json` |
+| Pi | `~/.pi/agent/mcp.json` (or `$PI_CODING_AGENT_DIR/mcp.json`), with `"exposure": "direct"` |
 | Claude Desktop (macOS) | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Claude Desktop (Windows) | `%APPDATA%\Claude\claude_desktop_config.json` |
 | Claude Desktop (Linux) | `~/.config/Claude/claude_desktop_config.json` |
@@ -691,9 +694,10 @@ contracts.
 | Antigravity | `~/.gemini/config/AGENTS.md` | `antigravity` |
 | Windsurf | `~/.codeium/windsurf/memories/global_rules.md` | `windsurf` |
 | Cline | `~/.cline/rules/slowave.md` or repo `.clinerules` | `cline-tui` |
+| Pi | `~/.pi/agent/AGENTS.md` (or `$PI_CODING_AGENT_DIR/AGENTS.md`; an existing `CLAUDE.md` there if it is the active file) | `pi` |
 | Claude Desktop | **Settings → General → Instructions for Claude** | `claude-desktop` |
 
-Claude Code, Copilot CLI, Codex, OpenCode, Windsurf, and Cline are injected automatically.
+Claude Code, Copilot CLI, Codex, OpenCode, Antigravity, Windsurf, Cline, and Pi are injected automatically.
 Claude Desktop and Cursor require manual paste.
 
 ---
