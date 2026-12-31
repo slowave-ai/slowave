@@ -583,3 +583,49 @@ def test_reuse_fields_stay_out_of_the_shared_projection(tmp_path: Path) -> None:
     connection = _seed(tmp_path / "gate.sqlite3")
     assert "cross_client" not in projection(connection, {})
     assert {"cross_client", "task_adoption"} == reuse(connection, 0, 10_000).keys()
+
+
+def test_memory_effects_separate_unstated_from_reported(tmp_path: Path) -> None:
+    path = tmp_path / "effects.sqlite3"
+    connection = _seed(path)
+    connection.execute(
+        "INSERT INTO feedback_events (event_id, retrieval_id, target_kind, target_id, "
+        "assessment, effect, status, coverage, source_contract, created_at) "
+        "VALUES ('helped_3', 'ctx_visible', 'memory', 'sch_3', 'used', 'helped', "
+        "'accepted', 'complete', 'slowave_feedback:v9', 160)"
+    )
+    connection.commit()
+    connection.close()
+
+    effects = _effectiveness_payload(str(path), {})["memory_effects"]
+
+    # The seeded use of another memory carries no effect.
+    assert effects == {"helped": 1, "no_effect": 0, "harmed": 0, "unknown": 0, "omitted": 1}
+
+
+def test_irrelevant_procedure_counts_as_complete_feedback(tmp_path: Path) -> None:
+    path = tmp_path / "irrelevant_procedure.sqlite3"
+    connection = _seed(path)
+    connection.executemany(
+        "INSERT INTO feedback_events (event_id, retrieval_id, target_kind, target_id, "
+        "assessment, status, coverage, source_contract, created_at) "
+        "VALUES (?, 'ctx_visible', ?, ?, ?, 'accepted', 'complete', 'newer', 160)",
+        [
+            ("third_memory", "memory", "sch_3", "not_used"),
+            ("procedure", "procedure", "proc_1", "irrelevant"),
+        ],
+    )
+    connection.commit()
+    connection.close()
+
+    assert _retrievals_payload(str(path), {})["summary"]["feedback_complete"] == 1
+
+
+def test_unrecognised_memory_effect_is_counted_as_unknown(tmp_path: Path) -> None:
+    path = tmp_path / "newer_effect.sqlite3"
+    connection = _seed(path)
+    connection.execute("UPDATE feedback_events SET effect='newer' WHERE event_id='fb_used'")
+    connection.commit()
+    connection.close()
+
+    assert _effectiveness_payload(str(path), {})["memory_effects"]["unknown"] == 1

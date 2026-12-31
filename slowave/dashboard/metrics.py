@@ -10,12 +10,12 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from slowave.core.services.feedback_events import PROCEDURE_ASSESSMENTS
 from slowave.dashboard.clients import schema_clients, session_clients
 
 MEMORY_ASSESSMENTS = frozenset(
     {"used", "not_used", "irrelevant", "already_known", "unassessable", "stale", "wrong"}
 )
-PROCEDURE_ASSESSMENTS = frozenset({"used", "not_used", "unassessable"})
 
 
 def value(qs: dict[str, list[str]], key: str, default: str = "") -> str:
@@ -92,6 +92,20 @@ def memory_outcome_counts(memory_items: list[dict[str, Any]]) -> dict[str, int]:
             counts["stale"] += 1
         else:
             counts[kind] += 1
+    return counts
+
+
+def memory_effect_counts(memory_items: list[dict[str, Any]]) -> dict[str, int]:
+    """Count used memory deliveries by reported effect.
+
+    ``omitted`` uses are learned from as helped, but the agent never said so;
+    ``unknown`` means it could not tell, or gave an effect this version does not know.
+    """
+    counts = {"helped": 0, "no_effect": 0, "harmed": 0, "unknown": 0, "omitted": 0}
+    for item in memory_items:
+        if item["assessment"] == "used":
+            effect = item["effect"] or "omitted"
+            counts[effect if effect in counts else "unknown"] += 1
     return counts
 
 
@@ -362,6 +376,7 @@ def projection(
         assessed_memory_deliveries=sum(assessed(i) for i in memory_items),
         missing_memory_feedback=sum(not assessed(i) for i in memory_items),
         memory_outcomes=memory_outcome_counts(memory_items),
+        memory_effects=memory_effect_counts(memory_items),
     )
     used_procedures = [
         i
@@ -594,6 +609,10 @@ def history(items: list[dict[str, Any]], kind: str, target_id: str) -> dict[str,
     return result
 
 
+def _sql_list(names: frozenset[str]) -> str:
+    return ",".join(f"'{name}'" for name in sorted(names))
+
+
 def complete_request_sql() -> str:
     """Require a complete declaration and supported feedback for every delivery."""
     # A declaration alone cannot discharge delivered item accountability.
@@ -607,5 +626,5 @@ def complete_request_sql() -> str:
           AND newer.retrieval_id=f.retrieval_id AND newer.target_kind=f.target_kind
           AND newer.target_id=f.target_id AND (newer.created_at>f.created_at OR
           (newer.created_at=f.created_at AND newer.rowid>f.rowid)))
-        AND ((d.target_kind='memory' AND f.assessment IN ('used','not_used','irrelevant','already_known','unassessable','stale','wrong'))
-          OR (d.target_kind='procedure' AND f.assessment IN ('used','not_used','unassessable')))))"""
+        AND ((d.target_kind='memory' AND f.assessment IN ({_sql_list(MEMORY_ASSESSMENTS)}))
+          OR (d.target_kind='procedure' AND f.assessment IN ({_sql_list(PROCEDURE_ASSESSMENTS)})))))"""

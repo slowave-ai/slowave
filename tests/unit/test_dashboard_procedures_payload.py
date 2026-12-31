@@ -273,6 +273,34 @@ def test_procedural_payload_defaults_to_current_lifecycle_and_attributes_feedbac
         _cleanup(path)
 
 
+def test_procedure_feedback_counts_effects_only_for_uses() -> None:
+    eng, path = _tmp_engine()
+    try:
+        scope = "project:x"
+        goal = "repair configuration"
+        _commit_structured_session(eng, goal=goal, outcome="success", scope=scope)
+        for assessment in ("not_used", "irrelevant"):
+            retrieval = ops.activate(eng, query=goal, scope=scope, goal=goal, agent="test")
+            eng.feedback(
+                retrieval_id=retrieval["retrieval_id"],
+                procedure_feedback=[
+                    {
+                        "procedure_id": retrieval["procedures"][0]["id"],
+                        "assessment": assessment,
+                    }
+                ],
+            )
+
+        counts = _procedural_memory_payload(path, {"scope": [scope]})["feedback_counts"]["v9"]
+
+        assert counts["not_used"] == 1
+        assert counts["irrelevant"] == 1
+        assert counts["unknown"] == 0
+    finally:
+        eng.close()
+        _cleanup(path)
+
+
 def test_insufficient_data_gate_when_no_step_sessions() -> None:
     eng, path = _tmp_engine()
     try:

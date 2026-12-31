@@ -627,11 +627,11 @@ def test_feedback_schema_and_empty_batch_recovery(tmp_path: Path) -> None:
                 "already_known",
                 "stale",
             ]
-            assert definitions["ProcedureFeedbackEntry"]["properties"]["use"]["enum"] == [
-                "used",
-                "not_used",
-                "unassessable",
-            ]
+            procedure_entry = definitions["ProcedureFeedbackEntry"]
+            assert set(procedure_entry["required"]) == {"procedure_id", "assessment"}
+            assert "use" not in procedure_entry["properties"]
+            assert procedure_entry["properties"]["assessment"]["type"] == "string"
+            assert "default" not in procedure_entry["properties"]["assessment"]
             activation, _ = await harness.activate(
                 "feedback_guidance", "Check empty feedback", "verify feedback", "project:empty"
             )

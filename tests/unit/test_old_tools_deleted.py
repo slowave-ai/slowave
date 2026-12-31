@@ -240,8 +240,8 @@ def test_http_and_stdio_advertise_matching_feedback_contracts() -> None:
 
     from slowave.core.services.feedback_events import (
         MEMORY_ASSESSMENTS,
+        PROCEDURE_ASSESSMENTS,
         PROCEDURE_EFFECTS,
-        PROCEDURE_USES,
         RELEVANCE_VALUES,
         STALE_REASONS,
     )
@@ -261,7 +261,7 @@ def test_http_and_stdio_advertise_matching_feedback_contracts() -> None:
         ("MemoryFeedbackEntry", "relevance", RELEVANCE_VALUES),
         ("MemoryFeedbackEntry", "stale_reason", STALE_REASONS),
         ("MemoryFeedbackEntry", "effect", PROCEDURE_EFFECTS),
-        ("ProcedureFeedbackEntry", "use", PROCEDURE_USES),
+        ("ProcedureFeedbackEntry", "assessment", PROCEDURE_ASSESSMENTS),
         ("ProcedureFeedbackEntry", "effect", PROCEDURE_EFFECTS),
     ]:
         prop = schema["$defs"][definition]["properties"][field]

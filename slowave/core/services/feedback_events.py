@@ -20,7 +20,7 @@ MEMORY_ASSESSMENTS = frozenset(
 )
 RELEVANCE_VALUES = frozenset({"relevant", "irrelevant", "uncertain"})
 STALE_REASONS = frozenset({"contradicted", "superseded", "outdated", "unsupported", "withdrawn"})
-PROCEDURE_USES = frozenset({"used", "not_used", "unassessable"})
+PROCEDURE_ASSESSMENTS = frozenset({"used", "not_used", "irrelevant", "unassessable"})
 PROCEDURE_EFFECTS = frozenset({"helped", "no_effect", "harmed", "unknown"})
 COVERAGE_VALUES = frozenset({"partial", "complete"})
 
@@ -40,7 +40,7 @@ _FEEDBACK_HINTS = {
     "invalid_relevance": ("relevance", "Use relevant|irrelevant|uncertain, or omit relevance."),
     "used_requires_helped_no_effect_or_harmed_effect": (
         "effect",
-        "For used memories use helped|no_effect|harmed, or omit effect (defaults to helped).",
+        "For used memories use helped|no_effect|harmed|unknown; an omitted effect means helped.",
     ),
     "already_known_requires_unknown_or_absent_effect": (
         "effect",
@@ -89,7 +89,14 @@ _FEEDBACK_HINTS = {
         "Use an active replacement in this retrieval's scope.",
     ),
     "replacement_not_current": ("replacement_memory_id", "Use an active replacement memory."),
-    "invalid_procedure_use": ("use", "Use used|not_used|unassessable."),
+    "invalid_procedure_use": (
+        "assessment",
+        "Use used|not_used|irrelevant|unassessable.",
+    ),
+    "procedure_use_conflicts_with_assessment": (
+        "assessment",
+        "Send only assessment; use is its older name and must not disagree with it.",
+    ),
     "invalid_procedure_effect": ("effect", "Use helped|no_effect|harmed|unknown, or omit effect."),
     "used_procedure_requires_contribution": (
         "contribution",
@@ -97,7 +104,7 @@ _FEEDBACK_HINTS = {
     ),
     "not_used_requires_unknown_effect_and_no_contribution": (
         "effect,contribution",
-        "For not_used omit contribution and omit effect or use unknown.",
+        "For not_used/irrelevant/unassessable omit contribution and omit effect or use unknown.",
     ),
     "incomplete_coverage": (
         "coverage",
@@ -283,10 +290,8 @@ class FeedbackEventService:
             elif relevance is not None and relevance not in RELEVANCE_VALUES:
                 error = "invalid_relevance"
             elif assessment == "used":
-                # Section-3: a used mark carries an explicit effect; an absent
-                # effect is the legacy surface and means helped. unknown is
-                # invalid with used (it would silently zero the observation).
-                if effect is not None and effect not in ("helped", "no_effect", "harmed"):
+                # An absent effect means helped; unknown is recorded as neutral.
+                if effect is not None and effect not in PROCEDURE_EFFECTS:
                     error = "used_requires_helped_no_effect_or_harmed_effect"
             elif assessment in {"not_used", "unassessable"}:
                 if effect is not None and effect != "unknown":
@@ -349,29 +354,31 @@ class FeedbackEventService:
 
         for item in procedure_feedback or []:
             target_id = self._clean_text(item.get("procedure_id")) or ""
+            # ``use`` is the name clients sent before lifecycle v20.
             use = self._clean_text(item.get("use"))
+            assessment = self._clean_text(item.get("assessment")) or use
             effect = self._clean_text(item.get("effect")) or "unknown"
             contribution = self._clean_text(item.get("contribution"))
             reason = self._clean_text(item.get("reason"))
             error = None
             if target_id not in exposed_procedures:
                 error = "target_not_exposed"
-            elif use not in PROCEDURE_USES:
+            elif use is not None and use != assessment:
+                error = "procedure_use_conflicts_with_assessment"
+            elif assessment not in PROCEDURE_ASSESSMENTS:
                 error = "invalid_procedure_use"
             elif effect not in PROCEDURE_EFFECTS:
                 error = "invalid_procedure_effect"
-            elif use == "used" and contribution is None:
+            elif assessment == "used" and contribution is None:
                 error = "used_procedure_requires_contribution"
-            elif use in {"not_used", "unassessable"} and (
-                effect != "unknown" or contribution is not None
-            ):
+            elif assessment != "used" and (effect != "unknown" or contribution is not None):
                 error = "not_used_requires_unknown_effect_and_no_contribution"
-            elif use == "unassessable" and not reason:
+            elif assessment == "unassessable" and not reason:
                 error = "unassessable_requires_reason"
             append(
                 target_kind="procedure",
                 target_id=target_id,
-                assessment=use,
+                assessment=assessment,
                 effect=effect,
                 contribution=contribution,
                 reason=reason,

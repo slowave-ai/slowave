@@ -59,7 +59,8 @@ Do not move a virtual environment after setup.
 
 Run `slowave setup`, then `slowave status --services`. Normal setup reapplies
 services without requiring `--force`. To restart without changing client
-configuration, run `slowave restart`.
+configuration, run `slowave restart`. `slowave doctor` warns when the running
+daemon and the installed package have different versions.
 
 Compare `installed_version` with `daemon_health.version` and check
 `daemon_database_matches`. If either mismatches, inspect

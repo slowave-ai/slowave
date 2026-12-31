@@ -347,6 +347,7 @@ def load_procedures(conn: Any, *, scope: str | None = None) -> list[dict[str, An
                 "retrieved": 0,
                 "used": 0,
                 "not_used": 0,
+                "irrelevant": 0,
                 "unassessable": 0,
                 "helped": 0,
                 "no_effect": 0,
@@ -413,11 +414,12 @@ def load_procedures(conn: Any, *, scope: str | None = None) -> list[dict[str, An
         evidence = procedure["evidence"]
         assessment = str(row["assessment"] or "")
         effect = str(row["effect"] or "unknown")
-        if assessment in {"used", "not_used", "unassessable"}:
+        if assessment in {"used", "not_used", "irrelevant", "unassessable"}:
             evidence[assessment] += 1
-        if effect in {"helped", "no_effect", "harmed", "unknown"}:
-            evidence[effect] += 1
+        # Every procedure row stores an effect, but only a use can have one.
         if assessment == "used":
+            if effect in {"helped", "no_effect", "harmed", "unknown"}:
+                evidence[effect] += 1
             procedure["contributions"].append(
                 {
                     "effect": effect,

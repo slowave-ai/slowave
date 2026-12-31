@@ -62,6 +62,17 @@ class ApplyResult:
 _EPS = 1e-9
 
 
+def _usage_units(assessment: str | None, effect: str | None) -> int:
+    """Learning weight of one observation: +1 reinforces, -1 weakens, 0 is neutral.
+
+    An absent effect on ``used`` is the established client contract for helped.
+    An explicit ``unknown`` is a use whose effect nobody observed, so it is neutral.
+    """
+    if assessment != "used" or effect in ("no_effect", "unknown"):
+        return 0
+    return -1 if effect == "harmed" else 1
+
+
 class LearningProjectionService:
     """Apply declarative learning as a deterministic function of the ledger."""
 
@@ -78,10 +89,7 @@ class LearningProjectionService:
 
         Rows are folded in ``(created_at, rowid)`` order; the latest accepted
         row per retrieval id wins. Rejected and shadow-mode rows never count.
-        Unit weights: ``used`` with no effect or ``helped`` -> +1 (an absent
-        effect is the legacy surface and means helped); ``used`` with
-        ``harmed`` -> -1; ``used`` with ``no_effect`` -> 0;
-        ``already_known`` -> 0 (dedup observation, no reinforcement).
+        ``_usage_units`` defines the weight of each observation.
         """
         rows = conn.execute(
             "SELECT retrieval_id, assessment, effect FROM feedback_events "
@@ -96,19 +104,10 @@ class LearningProjectionService:
             if exclude_retrieval_id is not None and retrieval_id == exclude_retrieval_id:
                 continue
             winning[retrieval_id] = (row["assessment"], row["effect"])
-        units: dict[str, int] = {}
-        for retrieval_id, (assessment, effect) in winning.items():
-            if assessment == "used":
-                if effect == "harmed":
-                    units[retrieval_id] = -1
-                elif effect == "no_effect":
-                    units[retrieval_id] = 0
-                else:
-                    units[retrieval_id] = 1
-            else:
-                # already_known / irrelevant: no reinforcement contribution.
-                units[retrieval_id] = 0
-        return units
+        return {
+            retrieval_id: _usage_units(assessment, effect)
+            for retrieval_id, (assessment, effect) in winning.items()
+        }
 
     def _view_total(
         self,
@@ -157,7 +156,7 @@ class LearningProjectionService:
                 # No committed numeric projection: this may be a retry after
                 # ledger-only persistence. The triggering use has not earned a hit.
                 before.pop(trigger_retrieval_id, None)
-            previous = sum(a == "used" and effect != "no_effect" for a, effect in before.values())
+            previous = sum(_usage_units(a, effect) != 0 for a, effect in before.values())
         else:
             previous = int(state["effective_count"])
         row = conn.execute("SELECT facets_json FROM schemas WHERE id = ?", (schema_id,)).fetchone()

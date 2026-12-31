@@ -367,7 +367,7 @@ class MemoryFeedbackEntry(_StrictMCPModel):
         str | None,
         _feedback_label(
             ["helped", "no_effect", "harmed", "unknown"],
-            "used: helped/no_effect/harmed; omitted means helped. Other assessments: omit or unknown.",
+            "used: state helped/no_effect/harmed, or unknown when you cannot tell; omitted means helped. Other assessments: omit or unknown.",
             nullable=True,
         ),
     ] = None
@@ -388,29 +388,42 @@ class MemoryFeedbackEntry(_StrictMCPModel):
     )
 
 
+def _advertise_assessment_only(schema: dict[str, Any]) -> None:
+    properties = schema["properties"]
+    del properties["use"]
+    assessment = properties["assessment"]
+    del assessment["anyOf"], assessment["default"]
+    assessment["type"] = "string"
+    schema["required"].append("assessment")
+
+
 class ProcedureFeedbackEntry(_StrictMCPModel):
+    model_config = ConfigDict(json_schema_extra=_advertise_assessment_only)
+
     procedure_id: Annotated[
         str, Field(min_length=1, description="Procedure ID exposed by this retrieval.")
     ]
-    use: Annotated[
-        str,
-        Field(min_length=1),
+    # Optional here so a client still sending ``use`` is accepted, and a missing
+    # or conflicting value rejects only its own entry.
+    assessment: Annotated[
+        str | None,
         _feedback_label(
-            ["used", "not_used", "unassessable"],
-            "used requires nonblank contribution; not_used/unassessable forbid contribution; unassessable requires reason.",
+            ["used", "not_used", "irrelevant", "unassessable"],
+            "used requires nonblank contribution, the others forbid it. not_used means no influence; irrelevant means task mismatch; unassessable requires reason.",
         ),
-    ]
+    ] = None
+    use: str | None = None
     effect: Annotated[
         str | None,
         _feedback_label(
             ["helped", "no_effect", "harmed", "unknown"],
-            "Omitted means unknown. not_used permits only omitted or unknown.",
+            "Omitted means unknown. Only used permits another value.",
             nullable=True,
         ),
     ] = None
     contribution: str | None = Field(
         default=None,
-        description="Nonblank description of how the procedure contributed; required when used, omit when not_used.",
+        description="Nonblank description of how the procedure contributed; required when used, otherwise omit.",
     )
     reason: str | None = None
 
@@ -551,6 +564,14 @@ def _tool_schema(schema: dict[str, Any], name: str) -> dict[str, Any]:
                         "retrieval_id": "<returned>",
                         "coverage": "complete",
                         "memory_feedback": [{"memory_id": "<returned>", "assessment": "not_used"}],
+                        "procedure_feedback": [
+                            {
+                                "procedure_id": "<returned>",
+                                "assessment": "used",
+                                "effect": "helped",
+                                "contribution": "<how it influenced the work>",
+                            }
+                        ],
                     }
                 ]
             }
@@ -1507,7 +1528,16 @@ def _canonical_procedure(item: dict[str, Any], scope: str) -> dict[str, Any]:
     evidence = item.get("evidence") or {}
     compact_evidence = {
         key: int(evidence.get(key, 0))
-        for key in ("used", "not_used", "unassessable", "helped", "no_effect", "harmed", "unknown")
+        for key in (
+            "used",
+            "not_used",
+            "irrelevant",
+            "unassessable",
+            "helped",
+            "no_effect",
+            "harmed",
+            "unknown",
+        )
         if int(evidence.get(key, 0))
     }
     contributions = [
@@ -2412,7 +2442,7 @@ def register_tools(mcp: FastMCP, build_engine: Callable) -> None:
         """Record append-only evidence about retrieved memories and procedures.
 
         Task outcome does not belong here; slowave_commit owns it. Memory
-        feedback informs future retrieval; procedure use/effect informs future
+        feedback informs future retrieval; procedure effect informs future
         ordering. Task mismatch does not establish that a claim is false.
         When a retrieved claim is replaced, remember the corrected claim first,
         then mark the old one stale/superseded with its replacement_memory_id.
@@ -2430,17 +2460,17 @@ def register_tools(mcp: FastMCP, build_engine: Callable) -> None:
         ``stale_reason`` (contradicted|superseded|outdated|unsupported|withdrawn)
         and a concise ``reason``; superseded additionally requires
         ``replacement_memory_id``. Procedure feedback keeps
-        use (used|not_used|unassessable) separate from effect
-        (helped|no_effect|harmed|unknown), with contribution required when used.
+        assessment (used|not_used|irrelevant|unassessable) separate from effect
+        (helped|no_effect|harmed|unknown; absent means unknown), with contribution
+        required when used.
         Memory feedback additionally accepts: ``relevance``
         (relevant|irrelevant|uncertain), ``effect`` for used marks
-        (helped|no_effect|harmed; absent means helped, unknown is invalid),
+        (helped|no_effect|harmed|unknown; state it, since absent means helped),
         and the ``already_known`` assessment (dedup observation; no
         reinforcement, no suppression). Relevance never gates the usage axis
         and vice versa (decoupled axes).
         For assessments other than used, omit effect or set unknown.
-        not_used/unassessable procedures require omitted/unknown effect and no contribution;
-        unassessable additionally requires reason.
+        Procedures not assessed as used also take no contribution.
         Replacement memories must be active, different, and in the retrieval scope;
         replacement IDs need not have been exposed by this retrieval.
         Even an empty retrieval requires {"retrieval_id": "<returned>", "coverage": "complete"}.
@@ -2452,7 +2482,7 @@ def register_tools(mcp: FastMCP, build_engine: Callable) -> None:
         Args:
             retrieval_id: opaque ID returned by activate/recall.
             memory_feedback: [{memory_id, assessment, relevance?, effect?, stale_reason?, replacement_memory_id?, reason?}].
-            procedure_feedback: [{procedure_id, use, effect, contribution?, reason?}].
+            procedure_feedback: [{procedure_id, assessment, effect?, contribution?, reason?}].
             retrieval_quality: optional whole-result quality assessment.
             missing: optional descriptions of expected but absent knowledge.
             coverage: partial or complete; silence under partial is not negative.

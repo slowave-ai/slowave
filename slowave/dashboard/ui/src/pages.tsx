@@ -519,7 +519,15 @@ const memoryOutcomeCategories = [
   { key: "neutral", label: "Other", color: "var(--border)" },
 ];
 
-function MemoryOutcomesCard({ counts }: { counts?: Json }) {
+const memoryEffectCategories = [
+  { key: "helped", label: "helped" },
+  { key: "no_effect", label: "no effect" },
+  { key: "harmed", label: "harmed" },
+  { key: "unknown", label: "unknown" },
+  { key: "omitted", label: "not stated" },
+];
+
+function MemoryOutcomesCard({ counts, effects }: { counts?: Json; effects?: Json }) {
   // Older payloads have no outcome counts; render nothing rather than an empty card.
   if (!counts) return null;
   const total = memoryOutcomeCategories.reduce((sum, { key }) => sum + Number(counts[key] || 0), 0);
@@ -559,6 +567,11 @@ function MemoryOutcomesCard({ counts }: { counts?: Json }) {
           </div>
           {Number(counts.missing || 0) > 0 && (
             <div className="muted">{formatCount(counts.missing)} without feedback, not counted</div>
+          )}
+          {effects && Number(counts.used || 0) > 0 && (
+            <div className="muted">
+              Effect of used: {memoryEffectCategories.map(({ key, label }) => `${formatCount(effects[key] || 0)} ${label}`).join(" · ")}
+            </div>
           )}
         </div>
         )
@@ -1687,7 +1700,7 @@ export function RetrievalPage({ location }: PageProps) {
     procedures_retrieved: "Number of admitted procedure items returned.",
     used: "Reported used / retrieved, split into memories and procedures. Bars show the proportion reported used; grey includes items without usage feedback. A dash in the fraction means usage feedback is pending for that category.",
     not_used: "Count of returned procedures explicitly assessed as not used.",
-    irrelevant: "Count of returned memories explicitly assessed as irrelevant.",
+    irrelevant: "Count of returned memories and procedures explicitly assessed as irrelevant.",
     stale: "Count of returned memories explicitly assessed as stale.",
     wrong: "Count of returned memories explicitly assessed as wrong.",
     helped: "Count of returned procedures reported to have helped.",
@@ -1890,7 +1903,7 @@ export function RetrievalPage({ location }: PageProps) {
             />
 
           </div>
-          <MemoryOutcomesCard counts={request.data.metrics?.memory_outcomes} />
+          <MemoryOutcomesCard counts={request.data.metrics?.memory_outcomes} effects={request.data.metrics?.memory_effects} />
           <FocusedChart data={request.data.metrics?.chart} kind="memory" tabs />
         </>
       ) : (
@@ -2378,7 +2391,7 @@ export function ProceduresPage({ location }: PageProps) {
                   const open = () => openDetail(href, location);
                   const evidence = row.evidence || {};
                   const used = Number(evidence.used || 0);
-                  const assessed = used + Number(evidence.not_used || 0);
+                  const assessed = used + Number(evidence.not_used || 0) + Number(evidence.irrelevant || 0);
                   const helped = Number(row.helped_count ?? evidence.helped ?? 0);
                   const noEffect = Number(row.no_effect_count ?? evidence.no_effect ?? 0);
                   const harmed = Number(row.harmed_count ?? evidence.harmed ?? 0);
@@ -2395,7 +2408,7 @@ export function ProceduresPage({ location }: PageProps) {
                       {visible("verified") && <td>{verifiedValue ? <StatusBadge value={verifiedValue} /> : dash}</td>}
                       {visible("used") && <td><UsageCell used={evidence.used} retrieved={evidence.retrieved} assessed={assessed} /></td>}
                       {visible("effect") && <td>
-                        {!assessed
+                        {!used
                           ? dash
                           : helped + noEffect + harmed === 0
                             ? <span className="muted">Unknown</span>

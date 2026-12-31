@@ -11,6 +11,7 @@ from slowave import ops
 from slowave.core.config import SlowaveConfig
 from slowave.core.engine import SlowaveEngine
 from slowave.mcp.session_reaper import _reap_once
+from slowave.mcp.tools import _canonical_recall_result
 from slowave.symbolic.procedural_memory import flatten_facets
 from slowave.symbolic.procedure_search import backfill_procedure_search
 
@@ -522,6 +523,86 @@ def test_reaper_then_late_commit_keeps_one_canonical_completion_event() -> None:
         assert len(rows) == 1
         assert json.loads(rows[0]["metadata_json"])["procedure"] is not None
         assert result["already_ended"] is True
+    finally:
+        eng.close()
+        _cleanup(path)
+
+
+def test_unused_procedure_is_not_reported_with_an_unknown_effect() -> None:
+    eng, path = _engine()
+    try:
+        procedure_id = f"proc_{_attempt(eng, 'checkout')}"
+        request = {
+            "query": "repair checkout",
+            "initial_goal": "repair checkout",
+            "scope": "project:aiops",
+        }
+        retrieval = ops.activate(eng, **request)
+        eng.feedback(
+            retrieval_id=retrieval["retrieval_id"],
+            procedure_feedback=[{"procedure_id": procedure_id, "use": "not_used"}],
+        )
+
+        evidence = ops.activate(eng, **request)["procedures"][0]["evidence"]
+
+        assert evidence["not_used"] == 1
+        assert evidence["unknown"] == 0
+    finally:
+        eng.close()
+        _cleanup(path)
+
+
+def test_recalled_procedure_reports_irrelevant_feedback() -> None:
+    eng, path = _engine()
+    try:
+        procedure_id = f"proc_{_attempt(eng, 'checkout')}"
+        request = {
+            "query": "repair checkout",
+            "initial_goal": "repair checkout",
+            "scope": "project:aiops",
+        }
+        retrieval_id = ops.activate(eng, **request)["retrieval_id"]
+        eng.feedback(
+            retrieval_id=retrieval_id,
+            procedure_feedback=[{"procedure_id": procedure_id, "assessment": "irrelevant"}],
+        )
+        procedures = ops.activate(eng, **request)["procedures"]
+
+        recalled = _canonical_recall_result(
+            {"retrieval_id": "rec_1", "procedures": procedures},
+            scope="project:aiops",
+            evidence="references",
+        )
+
+        assert recalled["procedures"][0]["evidence"] == {"irrelevant": 1}
+    finally:
+        eng.close()
+        _cleanup(path)
+
+
+def test_contribution_is_kept_when_its_effect_is_unrecognised() -> None:
+    eng, path = _engine()
+    try:
+        procedure_id = f"proc_{_attempt(eng, 'checkout')}"
+        request = {
+            "query": "repair checkout",
+            "initial_goal": "repair checkout",
+            "scope": "project:aiops",
+        }
+        retrieval_id = ops.activate(eng, **request)["retrieval_id"]
+        conn = eng.db.connect()
+        conn.execute(
+            "INSERT INTO feedback_events (event_id, retrieval_id, scope_id, target_kind, "
+            "target_id, assessment, effect, contribution, coverage, source_contract, created_at) "
+            "VALUES ('fbe_newer', ?, 'project:aiops', 'procedure', ?, 'used', 'newer', "
+            "'Set the repair order.', 'complete', 'newer', 1)",
+            (retrieval_id, procedure_id),
+        )
+        conn.commit()
+
+        procedure = ops.activate(eng, **request)["procedures"][0]
+
+        assert procedure["contributions"][0]["contribution"] == "Set the repair order."
     finally:
         eng.close()
         _cleanup(path)

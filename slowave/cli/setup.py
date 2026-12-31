@@ -1155,6 +1155,8 @@ Remember and recall remain conditional.
    `used` requires actual influence, not reading or topical similarity;
    `not_used` is neutral, `irrelevant` means task mismatch. Lost usage evidence:
    use `unassessable` with a reason; follow the tool's conditional rules.
+   For each memory or procedure assessed `used`, set `effect`: `helped`,
+   `no_effect`, `harmed`, or `unknown` if you cannot tell.
    When authoritative new information or verified evidence replaces a retrieved
    claim, remember the corrected claim first, then assess the old claim as stale
    with the appropriate reason and replacement ID when required. Do not infer

@@ -344,8 +344,7 @@ def test_retry_after_apply_converges(tmp_path):
         engine.close()
 
 
-def test_used_with_unknown_effect_is_rejected(tmp_path):
-    """Section-3: used carries helped/no_effect/harmed; unknown is invalid."""
+def test_used_with_unknown_effect_is_neutral(tmp_path):
     engine = _engine(tmp_path, "unknown_effect")
     try:
         sid = _schema(engine)
@@ -357,7 +356,8 @@ def test_used_with_unknown_effect_is_rejected(tmp_path):
             ],
             coverage="complete",
         )
-        assert result["rejected"][0]["reason"] == "used_requires_helped_no_effect_or_harmed_effect"
+        assert result["rejected"] == []
+        assert result["applied"]["unchanged"] == [f"sch_{sid}"]
         assert _salience(engine, sid) == pytest.approx(1.0)
     finally:
         engine.close()
@@ -519,5 +519,65 @@ def test_used_with_no_effect_is_recorded_without_reinforcement(tmp_path):
         assert _salience(engine, sid) == pytest.approx(1.0)
         row = _relevance_recorded(engine, "r1", sid)
         assert row["effect"] == "no_effect"
+    finally:
+        engine.close()
+
+
+def _used_unknown(engine: SlowaveEngine, retrieval_id: str, schema_id: int) -> None:
+    result = engine.feedback(
+        retrieval_id=retrieval_id,
+        memory_feedback=[
+            {"memory_id": f"sch_{schema_id}", "assessment": "used", "effect": "unknown"}
+        ],
+        coverage="complete",
+    )
+    assert result["rejected"] == []
+
+
+def _store_unapplied_used_unknown(engine: SlowaveEngine, retrieval_id: str, schema_id: int) -> None:
+    """Store the row left by a crash between saving feedback and learning from it."""
+    conn = engine.db.connect()
+    conn.execute(
+        "INSERT INTO feedback_events (event_id, retrieval_id, scope_id, target_kind, target_id, "
+        "assessment, effect, coverage, source_contract, mutation_mode, created_at) "
+        "VALUES (?, ?, ?, 'memory', ?, 'used', 'unknown', 'complete', 'slowave_feedback:v9', 'active', 1)",
+        (f"fbe_{retrieval_id}", retrieval_id, SCOPE, f"sch_{schema_id}"),
+    )
+    conn.commit()
+
+
+def test_unknown_effect_does_not_add_to_earlier_reinforcement(tmp_path):
+    engine = _engine(tmp_path, "unknown_neutral")
+    try:
+        sid = _schema(engine)
+        for retrieval_id in ("r1", "r2"):
+            _expose(engine, retrieval_id, [sid])
+        _used(engine, "r1", sid)
+
+        _used_unknown(engine, "r2", sid)
+
+        assert _salience(engine, sid) == pytest.approx(1.10)
+        assert engine.schemas.get(sid).facets["recurrence_count"] == 1
+    finally:
+        engine.close()
+
+
+def test_unapplied_unknown_effect_does_not_erase_earlier_recurrence(tmp_path):
+    engine = _engine(tmp_path, "unknown_recurrence")
+    try:
+        sid = engine.schemas.create(
+            content_text=_content(),
+            facets={"recurrence_count": 2},
+            embedding=None,
+            scope_id=SCOPE,
+            dedupe=False,
+        )
+        for retrieval_id in ("r1", "r2"):
+            _expose(engine, retrieval_id, [sid])
+
+        _store_unapplied_used_unknown(engine, "r1", sid)
+        _refine(engine, "r2", sid, "not_used")
+
+        assert engine.schemas.get(sid).facets["recurrence_count"] == 2
     finally:
         engine.close()
