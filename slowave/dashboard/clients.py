@@ -28,6 +28,7 @@ SUPPORTED_CLIENTS: dict[str, str] = {
     "windsurf": "Windsurf",
     "antigravity": "Antigravity",
     "cline": "Cline",
+    "pi": "Pi",
 }
 
 # Ordered (substring, key) rules applied to the lower-cased MCP client name.
@@ -60,6 +61,9 @@ def client_key(agent: Any) -> str | None:
     # Forks that merely embed another client's name are different products.
     if "roo-cline" in name or "roo-code" in name or "roocode" in name:
         return None
+    # Too short to search for: "pi" also appears as a word in unrelated names.
+    if name == "pi":
+        return "pi"
     for needle, key in _RULES:
         if re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", name):
             return key

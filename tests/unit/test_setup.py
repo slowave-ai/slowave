@@ -554,11 +554,12 @@ def fake_home(tmp_path, monkeypatch):
     # These are configuration tests; search preparation has separate tests.
     monkeypatch.setattr(_setup_mod, "_prepare_search_vectors", lambda database, progress=None: None)
     monkeypatch.setenv("COPILOT_HOME", str(tmp_path / ".copilot"))
+    monkeypatch.delenv("PI_CODING_AGENT_DIR", raising=False)
     real_which = _setup_mod.shutil.which
     monkeypatch.setattr(
         _setup_mod.shutil,
         "which",
-        lambda name: None if name in {"copilot", "agy", "antigravity"} else real_which(name),
+        lambda name: None if name in {"copilot", "agy", "antigravity", "pi"} else real_which(name),
     )
     return tmp_path
 
@@ -1459,6 +1460,198 @@ def test_antigravity_doctor_reports_unusable_configuration(
             _lifecycle_block("antigravity") if rules == "current" else "old rules", encoding="utf-8"
         )
     status, detail = summarize_client_status(_antigravity_status())
+    assert status == (Status.WARN if warning else Status.OK), detail
+    if warning:
+        assert warning in detail
+
+
+def _pi_spec():
+    return next(s for s in _setup_mod._clients() if s.key == "pi")
+
+
+def test_pi_selected_setup_and_cleanup_round_trip(fake_home, monkeypatch):
+    from slowave.cli.cleanup import _remove_lifecycle_blocks, _remove_mcp_configs
+
+    monkeypatch.setenv("SLOWAVE_HOME", str(fake_home / "runtime"))
+    monkeypatch.delenv("SLOWAVE_DB", raising=False)
+    monkeypatch.setattr(_setup_mod, "_find_slowave_binary", lambda: "/fake/slowave")
+    monkeypatch.setattr(_setup_mod.subprocess, "run", lambda args, **kwargs: None)
+    agent = fake_home / ".pi" / "agent"
+    agent.mkdir(parents=True)
+    other = {"command": "other"}
+    (agent / "mcp.json").write_text(
+        json.dumps({"autoEnableCodemode": False, "mcpServers": {"other": other}}), encoding="utf-8"
+    )
+    (agent / "AGENTS.md").write_text("User instructions\n", encoding="utf-8")
+
+    args = ["--client", "pi", "--no-worker"]
+    result = CliRunner().invoke(setup_cmd, args, input="y\n")
+    assert result.exit_code == 0, result.output
+    config = json.loads((agent / "mcp.json").read_text(encoding="utf-8"))
+    entry = config["mcpServers"]["slowave"]
+    assert entry["url"].endswith("/mcp")
+    assert entry["exposure"] == "direct"
+    assert config["mcpServers"]["other"] == other
+    assert _lifecycle_block("pi") in (agent / "AGENTS.md").read_text(encoding="utf-8")
+    again = CliRunner().invoke(setup_cmd, args)
+    assert "Nothing to do" in again.output
+
+    _remove_mcp_configs(dry_run=False)
+    _remove_lifecycle_blocks(dry_run=False)
+    assert json.loads((agent / "mcp.json").read_text(encoding="utf-8")) == {
+        "autoEnableCodemode": False,
+        "mcpServers": {"other": other},
+    }
+    assert (agent / "AGENTS.md").read_text(encoding="utf-8") == "User instructions\n"
+
+
+def test_pi_patch_migrates_transport_and_keeps_user_options():
+    old = {"command": "old", "args": [], "type": "stdio", "exposure": "codemode", "timeout": 90}
+    config, changed = _setup_mod._patch_pi_mcp({"mcpServers": {"slowave": old}}, HTTP_URL)
+    assert changed
+    assert config["mcpServers"]["slowave"] == {
+        "url": HTTP_URL,
+        "exposure": "codemode",
+        "timeout": 90,
+    }
+    assert not _setup_mod._patch_pi_mcp(config, HTTP_URL)[1]
+
+
+def test_pi_instructions_do_not_hide_an_existing_claude_md(fake_home):
+    agent = fake_home / ".pi" / "agent"
+    agent.mkdir(parents=True)
+    (agent / "CLAUDE.md").write_text("Mine\n", encoding="utf-8")
+    assert _pi_spec().lifecycle_path() == agent / "CLAUDE.md"
+    (agent / "AGENTS.md").write_text("Mine too\n", encoding="utf-8")
+    assert _pi_spec().lifecycle_path() == agent / "AGENTS.md"
+
+
+def test_pi_cleanup_finds_the_block_after_the_active_file_changes(fake_home):
+    from slowave.cli.cleanup import _remove_lifecycle_blocks
+
+    agent = fake_home / ".pi" / "agent"
+    agent.mkdir(parents=True)
+    (agent / "CLAUDE.md").write_text("Mine\n", encoding="utf-8")
+    _inject_block(_pi_spec().lifecycle_path(), _lifecycle_block("pi"))
+    # A later AGENTS.md becomes the active file; setup then writes there too.
+    (agent / "AGENTS.md").write_text("Mine too\n", encoding="utf-8")
+    _inject_block(_pi_spec().lifecycle_path(), _lifecycle_block("pi"))
+    before = (agent / "CLAUDE.md").read_text(encoding="utf-8")
+
+    assert _remove_lifecycle_blocks(dry_run=True) == 0
+    assert (agent / "CLAUDE.md").read_text(encoding="utf-8") == before
+    assert _remove_lifecycle_blocks(dry_run=False) == 2
+    assert (agent / "CLAUDE.md").read_text(encoding="utf-8") == "Mine\n"
+    assert (agent / "AGENTS.md").read_text(encoding="utf-8") == "Mine too\n"
+
+
+@pytest.mark.parametrize("unreadable", ["other encoding", "directory"])
+def test_pi_cleanup_survives_an_unreadable_instruction_file(fake_home, unreadable):
+    agent = fake_home / ".pi" / "agent"
+    agent.mkdir(parents=True)
+    (agent / "AGENTS.md").write_text("Mine\n" + _lifecycle_block("pi"), encoding="utf-8")
+    other = agent / "CLAUDE.md"
+    if unreadable == "directory":
+        other.mkdir()
+    else:
+        other.write_bytes("Réponds en français\n".encode("cp1252"))
+
+    _cleanup_mod._remove_lifecycle_blocks(dry_run=False)
+
+    assert (agent / "AGENTS.md").read_text(encoding="utf-8").strip() == "Mine"
+    assert other.exists()
+
+
+def _symlink(link, target) -> None:
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("symlinks are not available")
+
+
+def test_pi_cleanup_empties_the_target_of_a_linked_instruction_file(fake_home):
+    agent = fake_home / ".pi" / "agent"
+    agent.mkdir(parents=True)
+    target = agent / "CLAUDE.md"
+    target.write_text(_lifecycle_block("pi"), encoding="utf-8")
+    _symlink(agent / "AGENTS.md", target)
+
+    _cleanup_mod._remove_lifecycle_blocks(dry_run=False)
+
+    assert target.read_text(encoding="utf-8") == ""
+
+
+def test_pi_detection_follows_the_npm_link(fake_home, monkeypatch):
+    launcher = fake_home / "node_modules" / "pi-coding-agent" / "dist" / "cli.js"
+    launcher.parent.mkdir(parents=True)
+    launcher.write_text("#!/usr/bin/env node\n", encoding="utf-8")
+    command = fake_home / "pi"
+    _symlink(command, launcher)
+    monkeypatch.setattr(
+        _setup_mod.shutil, "which", lambda name: str(command) if name == "pi" else None
+    )
+    assert _setup_mod._is_client_detected(_pi_spec())
+
+
+def test_pi_agent_dir_override_moves_both_files(fake_home, monkeypatch):
+    monkeypatch.setenv("PI_CODING_AGENT_DIR", str(fake_home / "elsewhere"))
+    assert _pi_spec().mcp_path() == fake_home / "elsewhere" / "mcp.json"
+    assert _pi_spec().lifecycle_path() == fake_home / "elsewhere" / "AGENTS.md"
+
+
+@pytest.mark.parametrize(
+    "launcher,detected",
+    [
+        ('"%dp0%\\node_modules\\@earendil-works\\pi-coding-agent\\dist\\cli.js" %*', True),
+        ("#!/bin/sh\necho 3.14159\n", False),
+    ],
+)
+def test_pi_detection_ignores_unrelated_pi_commands(fake_home, monkeypatch, launcher, detected):
+    command = fake_home / "pi.cmd"
+    command.write_text(launcher, encoding="utf-8")
+    monkeypatch.setattr(
+        _setup_mod.shutil, "which", lambda name: str(command) if name == "pi" else None
+    )
+    assert _setup_mod._is_client_detected(_pi_spec()) is detected
+
+
+@pytest.mark.parametrize(
+    "entry,rules,warning",
+    [
+        ({"url": HTTP_URL, "exposure": "direct"}, "current", None),
+        ({"url": HTTP_URL}, "current", "exposure"),
+        ({"url": HTTP_URL, "exposure": "codemode"}, "current", "exposure"),
+        (
+            {
+                "url": HTTP_URL,
+                "exposure": "direct",
+                "toolExposure": {"slowave_commit": "hidden"},
+            },
+            "current",
+            "exposure",
+        ),
+        ({"url": HTTP_URL, "exposure": "direct", "enabled": False}, "current", "is disabled"),
+        ({"url": "http://127.0.0.1:9999/mcp", "exposure": "direct"}, "current", "transport/URL"),
+        ({"command": "old", "exposure": "direct"}, "current", "transport/URL"),
+        ({"url": HTTP_URL, "exposure": "direct"}, "missing", "lifecycle instructions"),
+        ({"url": HTTP_URL, "exposure": "direct"}, "overridden", "AGENTS.override.md"),
+    ],
+)
+def test_pi_doctor_reports_unusable_configuration(fake_home, monkeypatch, entry, rules, warning):
+    from slowave.cli.clients import _pi_status, summarize_client_status
+    from slowave.cli.output import Status
+
+    monkeypatch.setenv("SLOWAVE_MCP_HTTP_PORT", "8766")
+    agent = fake_home / ".pi" / "agent"
+    agent.mkdir(parents=True)
+    (agent / "mcp.json").write_text(
+        json.dumps({"mcpServers": {"slowave": entry}}), encoding="utf-8"
+    )
+    if rules != "missing":
+        (agent / "AGENTS.md").write_text(_lifecycle_block("pi"), encoding="utf-8")
+    if rules == "overridden":
+        (agent / "AGENTS.override.md").write_text("Temporary rules\n", encoding="utf-8")
+    status, detail = summarize_client_status(_pi_status())
     assert status == (Status.WARN if warning else Status.OK), detail
     if warning:
         assert warning in detail

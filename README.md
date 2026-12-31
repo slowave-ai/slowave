@@ -19,7 +19,7 @@
   <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg" />
 </p>
 <p align="center">
-  Supports: Claude Code, Copilot CLI, Codex, Cursor, OpenCode, Windsurf/Devin Desktop, Cline, Antigravity, Claude Desktop
+  Supports: Claude Code, Copilot CLI, Codex, Cursor, OpenCode, Windsurf/Devin Desktop, Cline, Antigravity, Pi, Claude Desktop
 </p>
 
 ---
@@ -177,7 +177,7 @@ Slowave also shows a rough estimate of the context returned through all MCP endp
     <a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="Procedures" width="17%"></a>
     <a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="Retrieval" width="17%"></a>
     <a href="img/graph.jpg"><img src="img/graph.jpg" alt="Memory graph" width="17%"></a>
-    <a href="img/activity.jpg"><img src="img/activity.jpg" alt="Sessions" width="17"></a>
+    <a href="img/activity.jpg"><img src="img/activity.jpg" alt="Sessions" width="17%"></a>
 </p>
 
 
@@ -197,6 +197,7 @@ Client coverage is actively expanding. Suggest more integrations or report broke
 | <img src="img/clients/windsurf.svg" alt="" title="Windsurf" width="20" height="20" align="center" />&nbsp; [Windsurf](integrations/windsurf/README.md) | ✅ | ✅ | ✅ | `slowave setup --client windsurf` |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="img/clients/cline-dark.svg" /><img src="img/clients/cline.svg" alt="" title="Cline" width="20" height="20" align="center" /></picture>&nbsp; [Cline](integrations/cline/README.md) | ✅ | ✅ | ✅ | `slowave setup --client cline` |
 | <img src="img/clients/antigravity.svg" alt="" title="Antigravity" width="20" height="20" align="center" />&nbsp; [Antigravity](integrations/antigravity/README.md) | ✅ | ✅ | ✅ | `slowave setup --client antigravity` |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="img/clients/pi-dark.svg" /><img src="img/clients/pi.svg" alt="" title="Pi" width="20" height="20" align="center" /></picture>&nbsp; [Pi](integrations/pi/README.md) | ✅ | ✅ | ✅ | `slowave setup --client pi` |
 | <img src="img/clients/claude.svg" alt="" title="Claude Desktop" width="20" height="20" align="center" />&nbsp; [Claude Desktop](integrations/claude-desktop/README.md) | ✅ | ✅ | ✅ | `slowave setup --client claude-desktop` ¹ |
 | All the above |  |  |  | `slowave setup` |
 

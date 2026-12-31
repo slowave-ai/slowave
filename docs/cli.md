@@ -135,7 +135,7 @@ slowave status --services
 
 `setup` configures detected clients, lifecycle instructions, and daemon/worker/backup
 services. It does not install hooks. Choose one client with
-`--client claude-code|copilot|codex|cursor|opencode|windsurf|cline|claude-desktop|all`.
+`--client claude-code|copilot|codex|cursor|opencode|antigravity|windsurf|cline|pi|claude-desktop|all`.
 Use `--dry-run` before changing configuration, or `--no-worker` to skip
 daemon, worker, and backup service installation. `doctor` verifies the local environment.
 For Copilot CLI installation, verification and usage, see the

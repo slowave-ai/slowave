@@ -107,7 +107,8 @@ def _remove_lifecycle_blocks(dry_run: bool) -> int:
         new_content = _strip_legacy_slowave_section(new_content).lstrip("\n")
         if new_content == content:
             return 0
-        if not new_content.strip():
+        # A link's target may be loaded under its own name, so empty it instead.
+        if not new_content.strip() and not path.is_symlink():
             path.unlink()
             _ok(f"Removed (now empty): {path}")
         else:
@@ -118,20 +119,31 @@ def _remove_lifecycle_blocks(dry_run: bool) -> int:
     for spec in _clients():
         if spec.lifecycle_path is None:
             continue
-        lc_file = spec.lifecycle_path()
-        if not lc_file.exists():
-            _skip(f"{spec.label}: {lc_file} not found")
-            continue
-        content = lc_file.read_text(encoding="utf-8")
-        has_marker = _MARKER_START in content and _MARKER_END in content
-        has_legacy = "## Slowave memory" in content
-        if has_marker or has_legacy:
-            if dry_run:
-                _ok(f"Would remove slowave block from: {lc_file}")
-            else:
-                count += _strip_file(lc_file)
-        else:
-            _skip(f"{spec.label}: no slowave content in {lc_file}")
+        lc_files = [spec.lifecycle_path()]
+        if spec.lifecycle_cleanup_paths is not None:
+            # The active file may have changed since setup wrote the block.
+            for path in spec.lifecycle_cleanup_paths():
+                # samefile: names differing only in case can be one file.
+                if path.is_file() and not any(f.exists() and f.samefile(path) for f in lc_files):
+                    lc_files.append(path)
+        for lc_file in lc_files:
+            if not lc_file.exists():
+                _skip(f"{spec.label}: {lc_file} not found")
+                continue
+            try:
+                content = lc_file.read_text(encoding="utf-8")
+                has_marker = _MARKER_START in content and _MARKER_END in content
+                has_legacy = "## Slowave memory" in content
+                if has_marker or has_legacy:
+                    if dry_run:
+                        _ok(f"Would remove slowave block from: {lc_file}")
+                    else:
+                        count += _strip_file(lc_file)
+                else:
+                    _skip(f"{spec.label}: no slowave content in {lc_file}")
+            except (OSError, UnicodeError) as exc:
+                # One bad file must not stop the rest of the removal.
+                _warn(f"{spec.label}: could not clean {lc_file}: {exc}")
 
     return count
 

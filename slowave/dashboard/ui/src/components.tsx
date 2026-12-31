@@ -1338,7 +1338,7 @@ export function RateMetricCard({
 
 export type ClientInfo = { key: string; name: string };
 
-const DARK_LOGO_CLIENTS = new Set(["codex", "copilot", "cline"]);
+const DARK_LOGO_CLIENTS = new Set(["codex", "copilot", "cline", "pi"]);
 
 function clientLogo(key: string) {
   if (key === "claude-code" || key === "claude-desktop") return "claude";

@@ -44,6 +44,7 @@ the manual Claude Desktop and Cursor steps.
 | Antigravity | [antigravity/README.md](antigravity/README.md) | Automatic MCP configuration and global lifecycle instructions |
 | Windsurf | [windsurf/README.md](windsurf/README.md) | Fully automated; MCP config at `~/.codeium/windsurf/mcp_config.json`, lifecycle block injected into `global_rules.md` |
 | Cline | [cline/README.md](cline/README.md) | Same lifecycle block injected into `.clinerules` |
+| Pi | [pi/README.md](pi/README.md) | Pi 0.99.0+; tools exposed directly to the model in `~/.pi/agent/mcp.json`; lifecycle via `AGENTS.md` |
 | Claude Desktop | [claude-desktop/README.md](claude-desktop/README.md) | Requires Custom Instructions (one manual paste) |
 
 Each card is a one-screen reminder of where that client stores MCP config and lifecycle instructions. The full guide, including the exact lifecycle block, is in [docs/install.md](../docs/install.md).
