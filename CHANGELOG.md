@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/slowave-ai/slowave/compare/slowave-v0.24.2...slowave-v0.25.0) (2026-12-31)
+
+
+### Features
+
+* add Pi coding agent support ([#247](https://github.com/slowave-ai/slowave/issues/247)) ([ac00896](https://github.com/slowave-ai/slowave/commit/ac008968b125565ca46507b91a073e157ed05920))
+
 ## [0.24.2](https://github.com/slowave-ai/slowave/compare/slowave-v0.24.1...slowave-v0.24.2) (2026-12-29)
 
 
