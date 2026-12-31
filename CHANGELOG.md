@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.2](https://github.com/slowave-ai/slowave/compare/slowave-v0.25.1...slowave-v0.25.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* show why procedures went unused in the dashboard ([#251](https://github.com/slowave-ai/slowave/issues/251)) ([d0cbb4d](https://github.com/slowave-ai/slowave/commit/d0cbb4d78f6123b5b85ac18fa3aa91dac9aee589))
+
 ## [0.25.1](https://github.com/slowave-ai/slowave/compare/slowave-v0.25.0...slowave-v0.25.1) (2026-12-31)
 
 
