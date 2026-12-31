@@ -40,7 +40,7 @@ export const glossary: Record<string, string> = {
     "Context Slowave offered to an agent at activation or recall. Exposure is not use: an item can be exposed and never acted on.",
   retrieved:
     "Unique active memory records admitted into context during the selected period. A memory retrieved multiple times counts once. Coverage is not a measure of memory quality.",
-  used: "The agent reported using this item via feedback. 'Used' is an explicit claim, not an inference from exposure. Use is not reinforcement by itself: the reported effect (helped / harmed / no effect) determines the learning consequence.",
+  used: "The agent reported using this item via feedback. 'Used' is an explicit claim, not an inference from exposure. Use is not reinforcement by itself: the reported effect (helped / harmed / no effect / unknown) determines the learning consequence.",
   irrelevant:
     "The agent reported this item as not relevant to the task. Unassessed items are not counted as irrelevant.",
   "no match":

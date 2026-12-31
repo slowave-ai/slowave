@@ -68,7 +68,7 @@ import {
   TypeBadge,
   useColumns,
 } from "./components";
-import { statusLabel as statusLabelOf } from "./tones";
+import { effectOfUse, statusLabel as statusLabelOf } from "./tones";
 import {
   fallbackLabel,
   formatBytes,
@@ -93,7 +93,7 @@ const sharedColumnHelp = {
   retrieved: "How many distinct retrieval events returned this record.",
   used: "How many retrieval events explicitly assessed this record as used.",
   usage: "Used / retrieved delivery occasions for this record. The bar shows the share reported used; grey includes occasions without usage feedback, and a dash means feedback is pending.",
-  effect: "The reported downstream effect of using this procedure: Helpful, No effect, Harmful, or Unknown. Unknown means no effect assessment was recorded.",
+  effect: "The reported downstream effect of using this procedure: Helpful, No effect, Harmful, or Unknown. Unknown means the agent could not tell or did not say.",
 };
 const param = (location: LocationState, key: string, fallback = "") =>
   location.search.get(key) || fallback;
@@ -519,6 +519,13 @@ const memoryOutcomeCategories = [
   { key: "neutral", label: "Other", color: "var(--border)" },
 ];
 
+const procedureOutcomeCategories = [
+  { key: "used", label: "Used", color: "var(--success)" },
+  { key: "not_used", label: "Not used", color: "var(--muted)" },
+  { key: "irrelevant", label: "Irrelevant", color: "var(--warning)" },
+  { key: "neutral", label: "Unassessable", color: "var(--border)" },
+];
+
 const memoryEffectCategories = [
   { key: "helped", label: "helped" },
   { key: "no_effect", label: "no effect" },
@@ -527,26 +534,35 @@ const memoryEffectCategories = [
   { key: "omitted", label: "not stated" },
 ];
 
-function MemoryOutcomesCard({ counts, effects }: { counts?: Json; effects?: Json }) {
+function OutcomesCard({ kind, counts, effects }: { kind: "memory" | "procedure"; counts?: Json; effects?: Json }) {
   // Older payloads have no outcome counts; render nothing rather than an empty card.
   if (!counts) return null;
-  const total = memoryOutcomeCategories.reduce((sum, { key }) => sum + Number(counts[key] || 0), 0);
+  const categories = kind === "memory" ? memoryOutcomeCategories : procedureOutcomeCategories;
+  const total = categories.reduce((sum, { key }) => sum + Number(counts[key] || 0), 0);
+  const missing = Number(counts.missing || 0) > 0 && (
+    <div className="muted outcomes-note">{formatCount(counts.missing)} without feedback, not counted</div>
+  );
   return (
     <MetricCard
-      className="distribution-card"
-      title="Memory outcomes"
-      tooltip="Agent-reported outcome of each retrieved memory. Not used is neutral. Other = already known or unassessable. Deliveries without feedback are excluded."
+      className={`distribution-card ${kind}-outcomes-card`}
+      title={kind === "memory" ? "Memory outcomes" : "Procedure outcomes"}
+      tooltip={kind === "memory"
+        ? "Agent-reported outcome of each retrieved memory. Not used is neutral. Other = already known or unassessable. Deliveries without feedback are excluded."
+        : "Agent-reported outcome of each retrieved procedure. Irrelevant = did not match the task. Not used is neutral, and in older feedback it can include irrelevant procedures. Unassessable = the agent could not tell whether it was used. Deliveries without feedback are excluded."}
       value={
         total === 0 ? (
-          <div className="muted">No assessed memories yet.</div>
+          <div className="stage-distribution">
+            <div className="muted">No assessed {kind === "memory" ? "memories" : "procedures"} yet.</div>
+            {missing}
+          </div>
         ) : (
         <div className="stage-distribution">
           <div
             className="distribution-bar"
             role="img"
-            aria-label={memoryOutcomeCategories.map(({ key, label }) => `${label} ${formatCount(counts[key] || 0)}`).join(", ")}
+            aria-label={categories.map(({ key, label }) => `${label} ${formatCount(counts[key] || 0)}`).join(", ")}
           >
-            {memoryOutcomeCategories.filter(({ key }) => Number(counts[key] || 0) > 0).map(({ key, label, color }) => (
+            {categories.filter(({ key }) => Number(counts[key] || 0) > 0).map(({ key, label, color }) => (
               <span
                 key={key}
                 style={{ width: `${total ? (Number(counts[key] || 0) / total) * 100 : 0}%`, backgroundColor: color }}
@@ -554,22 +570,20 @@ function MemoryOutcomesCard({ counts, effects }: { counts?: Json; effects?: Json
               />
             ))}
           </div>
-          <div className="distribution-legend memory-outcome-legend">
-            {memoryOutcomeCategories.map(({ key, label, color }) => {
+          <div className="distribution-legend outcomes-legend">
+            {categories.map(({ key, label, color }) => {
               const n = Number(counts[key] || 0);
               return (
                 <span key={key}>
                   <span className="legend-dot" style={{ backgroundColor: color }} />
-                  <span title={`${formatCount(n)} deliveries`}>{label} <strong>{total ? Math.round((n / total) * 100) : 0}%</strong></span>
+                  <span title={`${formatCount(n)} deliveries`}>{label} <strong>{formatRatePercent(n, total)}</strong></span>
                 </span>
               );
             })}
           </div>
-          {Number(counts.missing || 0) > 0 && (
-            <div className="muted">{formatCount(counts.missing)} without feedback, not counted</div>
-          )}
+          {missing}
           {effects && Number(counts.used || 0) > 0 && (
-            <div className="muted">
+            <div className="muted outcomes-note">
               Effect of used: {memoryEffectCategories.map(({ key, label }) => `${formatCount(effects[key] || 0)} ${label}`).join(" · ")}
             </div>
           )}
@@ -1565,7 +1579,7 @@ function MemoryDetail({ id, onClose, onDeleted }: {
                         <span>{truncate(item.task_preview || "No query recorded", 130)}</span>
                         <small><TimeCell ts={item.created_at} absolute /> · {item.retrieval_type === "context" ? "Activation" : "Recall"}{item.feedback?.reason ? ` · “${truncate(item.feedback.reason, 100)}”` : ""}</small>
                       </span>
-                      <span className="item-end"><StatusBadge value={item.feedback?.assessment || "unknown"} />{item.feedback?.effect && <StatusBadge value={item.feedback.effect} />}</span>
+                      <span className="item-end"><StatusBadge value={item.feedback?.assessment || "unknown"} />{effectOfUse(item.feedback) && <StatusBadge value={item.feedback.effect} />}</span>
                     </Link>
                   </li>
                 ))}
@@ -1707,7 +1721,7 @@ export function RetrievalPage({ location }: PageProps) {
     no_effect: "Count of returned procedures reported to have had no effect.",
     harmed: "Count of returned procedures reported to have harmed the task.",
     unknown: "Count of retrievals without an explicit accepted assessment or effect.",
-    effect: "Reported downstream effect of a retrieved procedure: Helpful, No effect, Harmful, or Unknown. Unknown means no impact assessment was reported; it is not a negative result.",
+    effect: "Reported downstream effect of a retrieved procedure: Helpful, No effect, Harmful, or Unknown. Unknown means the agent could not tell or did not say; it is not a negative result.",
     feedback: "Whether accepted feedback completely covered the items returned by this retrieval.",
     session: "The session that recorded this retrieval, or Standalone when there was none.",
   };
@@ -1903,7 +1917,7 @@ export function RetrievalPage({ location }: PageProps) {
             />
 
           </div>
-          <MemoryOutcomesCard counts={request.data.metrics?.memory_outcomes} effects={request.data.metrics?.memory_effects} />
+          <OutcomesCard kind="memory" counts={request.data.metrics?.memory_outcomes} effects={request.data.metrics?.memory_effects} />
           <FocusedChart data={request.data.metrics?.chart} kind="memory" tabs />
         </>
       ) : (
@@ -2096,7 +2110,7 @@ function RetrievalDetail({ id, onClose }: { id: string; onClose: () => void }) {
                                 <TypeBadge type={isProcedure ? "procedure" : "memory"} />
                                 {item.status && <StatusBadge value={item.status} />}
                                 <StatusBadge value={item.assessment || "unknown"} label={`Assessment: ${statusLabelOf(item.assessment || "unknown")}`} />
-                                {item.effect && <StatusBadge value={item.effect} label={`Effect: ${statusLabelOf(item.effect)}`} />}
+                                {effectOfUse(item) && <StatusBadge value={item.effect} label={`Effect: ${statusLabelOf(item.effect)}`} />}
                               </div>
                               {why && <small className="why">Why: {why}</small>}
                               {reason && <small className="why">Agent note: “{reason}”</small>}
@@ -2334,6 +2348,7 @@ export function ProceduresPage({ location }: PageProps) {
               secondary={`Among uses with reported effects · ${request.data.metrics?.effect_unknown || 0} unknown effects`}
               tooltip="Used procedure delivery occasions reported harmed divided by the same known-effect use occasions. A procedure delivered in several requests contributes several occasions. No harm reports is not proof of safety."
             />
+            <OutcomesCard kind="procedure" counts={request.data.metrics?.procedure_outcomes} />
           </div>
           <FocusedChart data={request.data.metrics?.chart} kind="procedure" />
         </div>
@@ -2591,7 +2606,7 @@ function ProcedureDetail({ id, onClose, onDeleted }: {
             <DetailSection id="procedure-history" title="Use history">
               <p className="neutral">
                 {retrieved
-                  ? `Retrieved ${formatCount(retrieved)}×; ${formatCount(assessed)} assessed, ${formatCount(used)} reported used${assessed ? ` (${formatRatePercent(used, assessed)})` : ""}. Last retrieved ${formatDate(totals.last_retrieved)}. Use and effect are agent-reported.`
+                  ? `Retrieved ${formatCount(retrieved)}×; ${formatCount(assessed)} assessed, ${formatCount(used)} reported used${assessed ? ` (${formatRatePercent(used, assessed)})` : ""}. ${formatCount(Number(totals.not_used || 0))} not used · ${formatCount(Number(totals.irrelevant || 0))} irrelevant. Last retrieved ${formatDate(totals.last_retrieved)}. Use and effect are agent-reported.`
                   : "Not retrieved yet. This is neutral; it is not evidence against the procedure."}
               </p>
               <div className="tile-row" aria-label="Reported effect among uses">
@@ -2599,7 +2614,7 @@ function ProcedureDetail({ id, onClose, onDeleted }: {
                 <div className="tile"><strong>{formatCount(noEffect)}</strong><span>No effect</span></div>
                 <div className={`tile${harmed ? " bad" : ""}`}><strong>{formatCount(harmed)}</strong><span>Harmed</span></div>
               </div>
-              {Number(evidence.unknown_effect || 0) > 0 && <p className="neutral">{formatCount(evidence.unknown_effect)} uses had no effect assessment.</p>}
+              {Number(evidence.unknown_effect || 0) > 0 && <p className="neutral">{formatCount(evidence.unknown_effect)} {Number(evidence.unknown_effect) === 1 ? "use" : "uses"} with an unknown or unstated effect.</p>}
               {p.retrievals?.length ? <ul className="link-list">{p.retrievals.map((item: any) => {
                 const feedback = feedbackByRetrieval.get(item.retrieval_id);
                 return (
@@ -2609,7 +2624,7 @@ function ProcedureDetail({ id, onClose, onDeleted }: {
                         <span>{truncate(item.task_preview || item.query || "No query recorded", 130)}</span>
                         <small><TimeCell ts={item.created_at} absolute /> · {item.retrieval_type === "context" ? "Activation" : "Recall"}{feedback?.reason ? ` · “${truncate(feedback.reason, 100)}”` : ""}</small>
                       </span>
-                      <span className="item-end"><StatusBadge value={feedback?.assessment || "unknown"} />{feedback?.effect && <StatusBadge value={feedback.effect} />}</span>
+                      <span className="item-end"><StatusBadge value={feedback?.assessment || "unknown"} />{effectOfUse(feedback) && <StatusBadge value={feedback.effect} />}</span>
                     </Link>
                   </li>
                 );
@@ -3184,7 +3199,7 @@ function SessionCallLog({ sessionId, data }: { sessionId: string; data: Json }) 
                   {item.assessments.map((x: any, i: number) => (
                     <li key={`${x.target_id}-${i}`}>
                       <StatusBadge value={x.assessment || "unknown"} />
-                      {x.effect && <StatusBadge value={x.effect} />}
+                      {effectOfUse(x) && <StatusBadge value={x.effect} />}
                       <Link to={itemHref({ id: x.target_id, kind: x.target_kind === "procedure" ? "procedure" : "memory" })}>{truncate(textById.get(x.target_id) || x.target_title || x.target_id, 120)}</Link>
                     </li>
                   ))}
@@ -3246,7 +3261,7 @@ function SessionRecordList({ items, empty }: { items: any[]; empty: string }) {
                 <TypeBadge type={isProcedure ? "procedure" : "memory"} />
                 {item.status && <StatusBadge value={item.status} />}
                 {item.assessment && <StatusBadge value={item.assessment} />}
-                {item.effect && <StatusBadge value={item.effect} />}
+                {effectOfUse(item) && <StatusBadge value={item.effect} />}
               </span>
             </Link>
           </li>

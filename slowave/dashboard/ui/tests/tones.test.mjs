@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toneMap, statusTone, statusLabel, statusKey } from '../src/tones.ts';
+import { toneMap, statusTone, statusLabel, statusKey, effectOfUse } from '../src/tones.ts';
 
 const TONES = new Set(['ok', 'warn', 'bad', 'neutral', 'info']);
 
@@ -37,4 +37,15 @@ test('keys are normalised from display text', () => {
   assert.equal(statusKey('Needs review'), 'needs_review');
   assert.equal(statusLabel('idle_closed'), 'Idle-closed');
   assert.equal(statusLabel('totally_new'), 'totally new');
+});
+
+test('every feedback assessment has a readable label', () => {
+  const labels = ['used', 'not_used', 'irrelevant', 'already_known', 'unassessable', 'stale'].map(statusLabel);
+  assert.deepEqual(labels, ['Used', 'Not used', 'Irrelevant', 'Already known', 'Unassessable', 'Stale']);
+});
+
+test('only a used item has an effect to show', () => {
+  assert.equal(effectOfUse({ assessment: 'used', effect: 'unknown' }), 'unknown');
+  assert.equal(effectOfUse({ assessment: 'irrelevant', effect: 'unknown' }), undefined);
+  assert.equal(effectOfUse(undefined), undefined);
 });

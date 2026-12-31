@@ -530,6 +530,7 @@ main {
 .generalization-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .outcome-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .distribution-card { min-height: 132px; }
+.procedure-outcomes-card { grid-column: span 2; }
 .distribution-card .stage-distribution { font-size: 14px; }
 .distribution-card .distribution-bar { height: 16px; margin: 8px 0 16px; }
 .distribution-card .distribution-legend { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -1857,6 +1858,7 @@ pre {
   .metric-card-grid,
   .home-metric-card-grid,
   .activity-metric-card-grid { grid-template-columns: 1fr; }
+  .procedure-outcomes-card { grid-column: auto; }
 }
 
 .stage-distribution { width: 100%; font-size: 12px; font-weight: 400; }
@@ -2527,9 +2529,11 @@ table code { font: var(--fs-xs)/16px var(--mono); }
 .retrieval-usage-track { grid-column: 1 / -1; }
 td.retrieval-usage-cell { min-width: 140px; }
 
-.memory-outcome-legend { display: flex; flex-wrap: wrap; gap: 8px 24px; }
-.memory-outcome-legend .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
-.memory-outcome-legend strong { font-size: inherit; font-weight: 600; margin-left: 2px; }
+.outcomes-legend { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.outcomes-legend .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.outcomes-note { margin-top: 6px; font-size: 12px; }
+.outcomes-legend + .outcomes-note { margin-top: 10px; }
+.outcomes-legend strong { font-size: inherit; font-weight: 600; margin-left: 2px; }
 
 .reuse-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .reuse-grid > :only-child { grid-column: 1 / -1; }

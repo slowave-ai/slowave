@@ -453,13 +453,13 @@ def test_memory_outcomes_bucket_reported_assessments(tmp_path: Path) -> None:
     }
 
 
-def test_memory_outcome_counts_groups_neutral_and_stale_classes() -> None:
-    from slowave.dashboard.metrics import memory_outcome_counts
+def test_outcome_counts_groups_neutral_and_stale_classes() -> None:
+    from slowave.dashboard.metrics import outcome_counts
 
     def item(assessment):
         return {"target_kind": "memory", "assessment": assessment}
 
-    counts = memory_outcome_counts(
+    counts = outcome_counts(
         [
             item("used"),
             item("already_known"),

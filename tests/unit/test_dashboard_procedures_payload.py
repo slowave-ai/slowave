@@ -301,6 +301,68 @@ def test_procedure_feedback_counts_effects_only_for_uses() -> None:
         _cleanup(path)
 
 
+def test_procedure_outcomes_separate_irrelevant_from_not_used_and_follow_filters() -> None:
+    eng, path = _tmp_engine()
+    try:
+        scope = "project:x"
+        _commit_structured_session(eng, goal="repair cache", outcome="success", scope=scope)
+        _commit_structured_session(eng, goal="repair queue", outcome="failure", scope="project:y")
+        succeeded, failed = (
+            f"proc_{row['id']}"
+            for row in eng.db.connect().execute("SELECT id FROM sessions ORDER BY outcome DESC")
+        )
+        for retrieval_id, first, second in (
+            ("rec_1", {"assessment": "irrelevant"}, {"assessment": "not_used"}),
+            ("rec_2", {"assessment": "irrelevant"}, {"assessment": "irrelevant"}),
+            (
+                "rec_3",
+                {"assessment": "used", "contribution": "Set the order."},
+                {"assessment": "unassessable", "reason": "The usage evidence was lost."},
+            ),
+            ("rec_unassessed", None, None),
+        ):
+            eng.record_retrieval(
+                retrieval_id=retrieval_id,
+                scope_id=scope,
+                response={"procedures": [{"id": succeeded}, {"id": failed}]},
+            )
+            if first is None:
+                continue
+            result = eng.feedback(
+                retrieval_id=retrieval_id,
+                procedure_feedback=[
+                    {"procedure_id": succeeded, **first},
+                    {"procedure_id": failed, **second},
+                ],
+            )
+            assert result["rejected"] == []
+
+        everything = _procedural_memory_payload(path, {"cohort": ["all"]})["metrics"]
+        failures = _procedural_memory_payload(path, {"cohort": ["all"], "outcome": ["failure"]})[
+            "metrics"
+        ]
+
+        assert everything["procedure_outcomes"] == {
+            "used": 1,
+            "not_used": 1,
+            "irrelevant": 3,
+            "stale": 0,
+            "neutral": 1,
+            "missing": 2,
+        }
+        assert failures["procedure_outcomes"] == {
+            "used": 0,
+            "not_used": 1,
+            "irrelevant": 1,
+            "stale": 0,
+            "neutral": 1,
+            "missing": 1,
+        }
+    finally:
+        eng.close()
+        _cleanup(path)
+
+
 def test_insufficient_data_gate_when_no_step_sessions() -> None:
     eng, path = _tmp_engine()
     try:
