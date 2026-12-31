@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/slowave-ai/slowave/compare/slowave-v0.25.0...slowave-v0.25.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* feedback alignment btw memories and procedures ([#249](https://github.com/slowave-ai/slowave/issues/249)) ([f8b9c5a](https://github.com/slowave-ai/slowave/commit/f8b9c5afa96eb7a6d6fbef8ba5f0012cc809d3bd))
+
 ## [0.25.0](https://github.com/slowave-ai/slowave/compare/slowave-v0.24.2...slowave-v0.25.0) (2026-12-31)
 
 
