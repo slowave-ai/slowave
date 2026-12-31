@@ -74,15 +74,15 @@ def assessed(item: dict[str, Any]) -> bool:
     )
 
 
-def memory_outcome_counts(memory_items: list[dict[str, Any]]) -> dict[str, int]:
-    """Count assessed memory deliveries by agent-reported outcome.
+def outcome_counts(items: list[dict[str, Any]]) -> dict[str, int]:
+    """Count assessed memory or procedure deliveries by agent-reported outcome.
 
     ``already_known`` and ``unassessable`` are neutral and shown together;
     ``wrong`` is a stale-class correction. Deliveries without feedback are
     reported separately as ``missing`` rather than guessed into a bucket.
     """
     counts = {"used": 0, "not_used": 0, "irrelevant": 0, "stale": 0, "neutral": 0, "missing": 0}
-    for item in memory_items:
+    for item in items:
         kind = item["assessment"]
         if not assessed(item):
             counts["missing"] += 1
@@ -375,18 +375,15 @@ def projection(
         irrelevant=sum(i["assessment"] == "irrelevant" for i in memory_items),
         assessed_memory_deliveries=sum(assessed(i) for i in memory_items),
         missing_memory_feedback=sum(not assessed(i) for i in memory_items),
-        memory_outcomes=memory_outcome_counts(memory_items),
+        memory_outcomes=outcome_counts(memory_items),
         memory_effects=memory_effect_counts(memory_items),
     )
-    used_procedures = [
-        i
-        for i in items
-        if i["target_kind"] == "procedure"
-        and i["target_id"] in procedures
-        and i["assessment"] == "used"
+    procedure_items = [
+        i for i in items if i["target_kind"] == "procedure" and i["target_id"] in procedures
     ]
-    effects = Counter(i["effect"] for i in used_procedures)
+    effects = Counter(i["effect"] for i in procedure_items if i["assessment"] == "used")
     result.update(
+        procedure_outcomes=outcome_counts(procedure_items),
         effect_known=sum(effects[k] for k in ("helped", "no_effect", "harmed")),
         effect_unknown=sum(
             n for k, n in effects.items() if k not in {"helped", "no_effect", "harmed"}

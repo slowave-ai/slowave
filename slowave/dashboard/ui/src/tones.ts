@@ -13,7 +13,7 @@ export const toneMap: Record<string, Tone> = {
   failure: "bad", failed: "bad", harmed: "bad", wrong: "bad", error: "bad",
   // no value / inert
   archived: "neutral", retired: "neutral", none: "neutral", unknown: "neutral", irrelevant: "neutral",
-  no_effect: "neutral", not_used: "neutral", no_match: "neutral", idle_closed: "neutral", unverified: "neutral",
+  no_effect: "neutral", not_used: "neutral", already_known: "neutral", unassessable: "neutral", no_match: "neutral", idle_closed: "neutral", unverified: "neutral",
   recorded: "neutral", captured: "neutral", suppressed: "neutral", feedback_unknown: "neutral", not_reported: "neutral",
   feedback_none: "neutral",
   // informational / entity kinds
@@ -37,6 +37,7 @@ export const statusLabels: Record<string, string> = {
   partially_verified: "Partially verified", retired: "Retired", running: "Running", ended: "Ended",
   idle_closed: "Idle-closed", not_reported: "Not reported", accepted: "Accepted", rejected: "Rejected",
   activation: "Activation", recall: "Recall", context: "Activation", wrong: "Wrong", not_used: "Not used",
+  already_known: "Already known", unassessable: "Unassessable",
   feedback_complete: "Feedback complete", feedback_incomplete: "Feedback incomplete", feedback_unknown: "Feedback unknown",
   feedback_partial: "Feedback partial", feedback_none: "No feedback", error: "Error",
 };
@@ -45,3 +46,7 @@ export const statusLabel = (value: unknown) => {
   const key = statusKey(value);
   return statusLabels[key] || String(value || "Unknown").replaceAll("_", " ");
 };
+
+/** Unused procedures are stored with effect "unknown", but only a use can have an effect. */
+export const effectOfUse = (item?: { assessment?: string; effect?: string } | null) =>
+  item?.assessment === "used" ? item.effect : undefined;
