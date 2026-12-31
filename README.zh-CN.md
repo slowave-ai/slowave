@@ -1,3 +1,5 @@
+<!-- mcp-name: io.github.slowave-ai/slowave -->
+
 ---
 
 <p align="center">
@@ -17,9 +19,12 @@
   <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg" />
 </p>
 <p align="center">
-  支持：Claude Code、Copilot CLI、Codex、Cursor、OpenCode、Windsurf/Devin Desktop、Cline、Antigravity、Claude Desktop
+  支持：Claude Code、Copilot CLI、Codex、Cursor、OpenCode、Windsurf/Devin Desktop、Cline、Antigravity、Pi、Claude Desktop
 </p>
 
+---
+
+https://github.com/user-attachments/assets/02293631-56f3-49a7-85c6-adfb5fcab1a6
 
 ---
 Slowave 是一个本地 MCP 记忆服务器，可在你的多次编码会话和各种 AI 工具之间传递你的决策、约束和流程。
@@ -56,28 +61,25 @@ Slowave 会保留有助于智能体达成目标的内容，弱化无益的内容
 - **无需 LLM API 密钥：** 记忆核心在执行维护和检索时无需调用 LLM，也不需要 LLM API 密钥。
 - **可检查、可度量：** 在本地仪表盘中查看记忆、检索、反馈、流程以及系统性能。
 
-最直接的回报，就是不必在下一个任务中重复同样的约束。
+最先体会到的好处，就是不必在下一个任务中重复同样的约束。
 
 随着时间推移，你的工作方式会变成智能体可复用的上下文。
 
 
 <p align="center">
-  <sub><a href="#支持的客户端">平台覆盖范围与安装详情</a></sub>
+  <sub><a href="#支持的客户端">平台覆盖范围与设置详情</a></sub>
 </p>
 
 ## 安装
 
-### 安装
+一次性安装并配置所有客户端：
+
 ```bash
 pipx install slowave
-```
-
-### 设置
-```
 slowave setup
 ```
 
-快速开始会配置所有检测到的客户端。如需一次只配置一个客户端，请参阅[安装参考](docs/install.md)。
+如需一次只配置一个客户端，请参阅[安装参考](docs/install.md)。
 
 > [!IMPORTANT]
 > **无需 LLM API 密钥。**
@@ -93,6 +95,13 @@ slowave setup
 ```
 
 如果升级时你正处于某个编码客户端的会话中，可能需要关闭该会话并重新打开（通过 `/resume` 命令或类似方式，取决于客户端）。
+
+> [!IMPORTANT]
+> **升级时已有记忆？** `slowave setup` 会重建搜索所读取的向量。
+> 如需重建全部向量（用于整合、线索匹配和图谱视图）
+> 并回收未使用的空间，请运行
+> [重建嵌入](docs/install.md#rebuilding-embeddings)中的迁移。
+
 
 ## 工作流程
 
@@ -174,11 +183,11 @@ Slowave 还会显示通过所有 MCP 端点返回的上下文量的粗略估算�
 
 ## 支持的客户端
 
-客户端覆盖范围正在积极扩大。欢迎提议更多集成，或附上安装详情反馈有问题的集成。
+客户端覆盖范围正在积极扩大。欢迎提议更多集成，或附上设置详情反馈有问题的集成。
 
 ✅ = 已支持。Copilot 的验证限制见下文。
 
-| 客户端         | macOS | Linux | Windows | 安装                                    |
+| 客户端         | macOS | Linux | Windows | 设置                                    |
 |----------------|--|--|--|------------------------------------------|
 | <img src="img/clients/claude.svg" alt="" title="Claude Code" width="20" height="20" align="center" />&nbsp; [Claude Code](integrations/claude-code/README.md) | ✅ | ✅ | ✅ | `slowave setup --client claude-code` |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="img/clients/copilot-dark.svg" /><img src="img/clients/copilot.svg" alt="" title="Copilot CLI" width="20" height="20" align="center" /></picture>&nbsp; [Copilot CLI](integrations/copilot/README.md) | ✅ | ✅ | ✅ | `slowave setup --client copilot` |
@@ -188,15 +197,17 @@ Slowave 还会显示通过所有 MCP 端点返回的上下文量的粗略估算�
 | <img src="img/clients/windsurf.svg" alt="" title="Windsurf" width="20" height="20" align="center" />&nbsp; [Windsurf](integrations/windsurf/README.md) | ✅ | ✅ | ✅ | `slowave setup --client windsurf` |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="img/clients/cline-dark.svg" /><img src="img/clients/cline.svg" alt="" title="Cline" width="20" height="20" align="center" /></picture>&nbsp; [Cline](integrations/cline/README.md) | ✅ | ✅ | ✅ | `slowave setup --client cline` |
 | <img src="img/clients/antigravity.svg" alt="" title="Antigravity" width="20" height="20" align="center" />&nbsp; [Antigravity](integrations/antigravity/README.md) | ✅ | ✅ | ✅ | `slowave setup --client antigravity` |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="img/clients/pi-dark.svg" /><img src="img/clients/pi.svg" alt="" title="Pi" width="20" height="20" align="center" /></picture>&nbsp; [Pi](integrations/pi/README.md) | ✅ | ✅ | ✅ | `slowave setup --client pi` |
 | <img src="img/clients/claude.svg" alt="" title="Claude Desktop" width="20" height="20" align="center" />&nbsp; [Claude Desktop](integrations/claude-desktop/README.md) | ✅ | ✅ | ✅ | `slowave setup --client claude-desktop` ¹ |
 | 以上全部 |  |  |  | `slowave setup` |
 
-¹ 安装后需要手动粘贴一次
+¹ 设置后需要手动粘贴一次
 
-Copilot 支持面向本地 CLI 执行。自动化集成测试已通过，原生配置发现已在 macOS 上验证。
-也有用户确认在 macOS 上通过 Copilot CLI 可以读写记忆。完整的模型驱动生命周期验证，
-以及原生 Windows/Linux 的资质验证仍待完成。IDE、桌面端以及托管/云端的
-Copilot 支持暂缓。
+Copilot 支持面向本地 CLI 执行。自动化集成测试已通过，
+原生配置发现已在 macOS 上验证。
+也有用户确认在 macOS 上通过 Copilot CLI 可以读写记忆。
+完整的模型驱动生命周期验证以及原生 Windows/Linux 验证仍待完成。
+IDE、桌面端以及托管/云端的 Copilot 支持暂缓。
 
 > [!IMPORTANT]
 > 默认的嵌入模型会在首次使用时从 Hugging Face 下载（约 45 MB，并在本地缓存）。之后的运行可离线工作。
@@ -247,12 +258,13 @@ flowchart LR
 - 本地 SQLite 数据库默认为明文；请通过操作系统权限或全盘加密加以保护。
 
 > [!IMPORTANT]
-> Slowave 是公开测试版软件。API、配置和存储模式可能会变更，在稳定版发布之前不保证迁移。
+> Slowave 是公开测试版软件。API、配置和存储模式可能会变更，在稳定版发布之前不保证提供迁移。
 
 ## 评估
 
-当前的评估说明报告了初步的检索证据结果、方法、局限性，以及运行新评估的命令。
-它们并不声称端到端的智能体准确率，也不包含与其他记忆系统的比较。
+当前的评估说明报告了初步的检索证据结果、方法和局限性。
+它们并不声称端到端的智能体准确率，
+也不包含与其他记忆系统的比较。
 在将任何结果视为生产级质量的论断之前，请先参阅 [benchmarks.md](docs/benchmarks.md)。
 
 
@@ -261,8 +273,8 @@ flowchart LR
 - [Mintlify 文档](https://slowave-ai.mintlify.app/)：完整的自动生成文档
 - [design.md](docs/design.md)：设计思路、边界与定位
 - [architecture.md](docs/architecture.md)：受大脑启发的记忆模型与生命周期
-- [install.md](docs/install.md)：安装、设置、生命周期说明、被修改的文件与移除
-- [benchmarks.md](docs/benchmarks.md)：基准测试结果、方法与复现
+- [install.md](docs/install.md)：安装、设置、生命周期指令、被修改的文件与移除
+- [benchmarks.md](docs/benchmarks.md)：基准测试结果与方法
 - [troubleshooting.md](docs/troubleshooting.md)：守护进程、工作进程、仪表盘、客户端集成、数据库、备份/恢复
 
 
