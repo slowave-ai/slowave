@@ -9,6 +9,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from slowave import __version__
 from slowave.cli.output import CheckResult, Status
 from slowave.core.paths import runtime_paths
 
@@ -178,6 +179,13 @@ def check_http_daemon(host: str = "127.0.0.1", port: int | None = None) -> Check
             data = _json.loads(resp.read())
         version = data.get("version", "?")
         sessions = data.get("active_sessions", 0)
+        if version != __version__:
+            return CheckResult(
+                label=f"HTTP MCP daemon (:{port})",
+                status=Status.WARN,
+                detail=f"running v{version}, but v{__version__} is installed",
+                remediation="Run: slowave restart",
+            )
         return CheckResult(
             label=f"HTTP MCP daemon (:{port})",
             status=Status.OK,

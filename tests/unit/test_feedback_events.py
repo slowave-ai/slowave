@@ -513,3 +513,70 @@ def test_invalid_procedure_preserves_valid_sibling_and_can_be_corrected() -> Non
     finally:
         eng.close()
         _cleanup(path)
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"assessment": "irrelevant"},
+        {"assessment": "not_used"},
+        {"use": "not_used"},
+        {"use": "used", "contribution": "Set the order."},
+        {"use": "not_used", "assessment": "not_used"},
+    ],
+)
+def test_procedure_feedback_accepts_current_and_older_field_names(entry: dict[str, str]) -> None:
+    eng, path = _engine()
+    try:
+        eng.record_retrieval(retrieval_id="rec", response={"procedures": [{"id": "proc_x"}]})
+
+        result = eng.feedback(
+            retrieval_id="rec",
+            procedure_feedback=[{"procedure_id": "proc_x", **entry}],
+            coverage="complete",
+        )
+
+        assert result["rejected"] == []
+        assert result["outstanding"]["procedure_ids"] == []
+    finally:
+        eng.close()
+        _cleanup(path)
+
+
+@pytest.mark.parametrize(
+    ("entry", "reason"),
+    [
+        ({}, "invalid_procedure_use"),
+        ({"assessment": "stale"}, "invalid_procedure_use"),
+        (
+            {"assessment": "irrelevant", "use": "not_used"},
+            "procedure_use_conflicts_with_assessment",
+        ),
+        (
+            {"assessment": "irrelevant", "effect": "helped"},
+            "not_used_requires_unknown_effect_and_no_contribution",
+        ),
+    ],
+)
+def test_invalid_procedure_entry_is_rejected_without_losing_its_sibling(
+    entry: dict[str, str], reason: str
+) -> None:
+    eng, path = _engine()
+    try:
+        eng.record_retrieval(
+            retrieval_id="rec", response={"procedures": [{"id": "proc_bad"}, {"id": "proc_ok"}]}
+        )
+
+        result = eng.feedback(
+            retrieval_id="rec",
+            procedure_feedback=[
+                {"procedure_id": "proc_bad", **entry},
+                {"procedure_id": "proc_ok", "assessment": "irrelevant"},
+            ],
+        )
+
+        assert [item["reason"] for item in result["rejected"]] == [reason]
+        assert result["outstanding"]["procedure_ids"] == ["proc_bad"]
+    finally:
+        eng.close()
+        _cleanup(path)

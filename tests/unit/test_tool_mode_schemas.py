@@ -36,3 +36,11 @@ def test_feedback_schema_teaches_items_alone_and_per_item_coverage():
             pass
         else:
             raise AssertionError("mixed feedback mode passed published schema")
+
+
+def test_feedback_example_is_a_valid_call():
+    schema = _tool_schema(FeedbackArguments.model_json_schema(), "slowave_feedback")
+    example = schema["examples"][0]
+    assert example["items"][0]["procedure_feedback"]
+    jsonschema.validate(example, schema)
+    FeedbackArguments.model_validate(example)

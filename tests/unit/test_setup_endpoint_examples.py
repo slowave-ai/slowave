@@ -7,9 +7,8 @@ from slowave.mcp.activation_catalog import DEFAULT_MEMORY_PAGE_SIZE
 def test_all_clients_receive_compact_lifecycle_rules():
     for client in _clients():
         block = _lifecycle_block(client.lifecycle_agent)
-        # V18 adds durable-guidance tasks, procedure detail recall and correction
-        # safeguards. Bound that intentional expansion to prevent further drift.
-        assert len(block) <= 5200
+        # Every client loads this block in every session, so growth must be deliberate.
+        assert len(block) <= 5400
         assert "```json" not in block
         assert "schemas" in block and "conditional requirements" in block
         assert "**Cold start:** read one stable context document" in block
@@ -47,6 +46,8 @@ def test_compaction_preserves_lifecycle_behavior_and_safeguards():
         "Send `slowave_feedback`",
         "`used` requires actual influence",
         "follow the tool's conditional rules",
+        "For each memory or procedure assessed `used`, set `effect`: `helped`,\n"
+        "   `no_effect`, `harmed`, or `unknown` if you cannot tell",
         "Report `partial` or `failure` honestly",
         "specific, standalone future-facing knowledge",
         "attempted reusable multi-step method",

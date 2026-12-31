@@ -4771,6 +4771,7 @@ def _procedural_memory_payload(db_path: str, qs: dict[str, list[str]]) -> dict[s
         v9_feedback_counts = {
             "used": 0,
             "not_used": 0,
+            "irrelevant": 0,
             "unassessable": 0,
             "helped": 0,
             "no_effect": 0,
@@ -4789,9 +4790,9 @@ def _procedural_memory_payload(db_path: str, qs: dict[str, list[str]]) -> dict[s
             if status == "accepted":
                 assessment = str(row["assessment"] or "")
                 effect = str(row["effect"] or "unknown")
-                if assessment in {"used", "not_used", "unassessable"}:
+                if assessment in {"used", "not_used", "irrelevant", "unassessable"}:
                     v9_feedback_counts[assessment] += 1
-                if effect in {"helped", "no_effect", "harmed", "unknown"}:
+                if assessment == "used" and effect in {"helped", "no_effect", "harmed", "unknown"}:
                     v9_feedback_counts[effect] += 1
                 v9_latest_assessment[(retrieval_id, str(row["target_id"]))] = {
                     "procedure_id": str(row["target_id"]),
@@ -5035,6 +5036,7 @@ def _procedural_memory_payload(db_path: str, qs: dict[str, list[str]]) -> dict[s
                     "retrieved",
                     "used",
                     "not_used",
+                    "irrelevant",
                     "helped",
                     "no_effect",
                     "harmed",

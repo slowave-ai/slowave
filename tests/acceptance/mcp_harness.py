@@ -204,15 +204,13 @@ class MCPHarness:
                 procedure_feedback.append(
                     {
                         "procedure_id": procedure_id,
-                        "use": "used",
+                        "assessment": "used",
                         "effect": "helped",
                         "contribution": "The retrieved procedure supplied useful verified guidance.",
                     }
                 )
             else:
-                procedure_feedback.append(
-                    {"procedure_id": procedure_id, "use": "not_used", "effect": "unknown"}
-                )
+                procedure_feedback.append({"procedure_id": procedure_id, "assessment": "not_used"})
         data, _ = await self.call(
             "slowave_feedback",
             {
