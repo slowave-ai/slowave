@@ -169,16 +169,20 @@ The overview also helps answer whether the memory loop is working: how many memo
 Slowave also shows a rough estimate of the context returned through all MCP endpoints, so you can keep an eye on memory overhead.
 
 <p align="center">
-    <a href="img/overview.jpg"><img src="img/overview.jpg" alt="Slowave local dashboard" width="90%"></a>
+    <a href="img/overview.jpg"><img src="img/overview.jpg" alt="Slowave dashboard overview: memory and procedure totals, usage rates, token cost, task adoption and cross-client reuse" width="90%"></a>
+    <br><em>The overview shows whether memory is being reused, and how knowledge formed in one client is used in another.</em>
 </p>
 
-<p align="center">
-    <a href="img/memories.jpg"><img src="img/memories.jpg" alt="Memory detail" width="17%"></a>
-    <a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="Procedures" width="17%"></a>
-    <a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="Retrieval" width="17%"></a>
-    <a href="img/graph.jpg"><img src="img/graph.jpg" alt="Memory graph" width="17%"></a>
-    <a href="img/activity.jpg"><img src="img/activity.jpg" alt="Sessions" width="17%"></a>
-</p>
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="Memory detail"></a><br><strong>Memory: </strong>what was saved, and the sessions behind it</td>
+    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="Procedure detail"></a><br><strong>Procedure: </strong>steps, caveats, and whether reuse helped</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="Retrieval detail"></a><br><strong>Retrieval: </strong>what was returned, and what was actually used</td>
+    <td width="50%" valign="top"><a href="img/sessions.jpg"><img src="img/sessions.jpg" alt="Session detail"></a><br><strong>Session: </strong>the full call log, from activation to commit</td>
+  </tr>
+</table>
 
 
 ## Supported clients

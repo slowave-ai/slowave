@@ -169,16 +169,20 @@ slowave dashboard
 Slowave 还会显示通过所有 MCP 端点返回的上下文量的粗略估算，方便你留意记忆带来的开销。
 
 <p align="center">
-    <a href="img/overview.jpg"><img src="img/overview.jpg" alt="Slowave 本地仪表盘" width="90%"></a>
+    <a href="img/overview.jpg"><img src="img/overview.jpg" alt="Slowave 仪表盘概览：记忆与流程总数、使用率、token 开销、任务采用率和跨客户端复用" width="90%"></a>
+    <br><em>概览页展示记忆是否真正被复用，以及在一个客户端中形成的知识如何被另一个客户端使用。</em>
 </p>
 
-<p align="center">
-    <a href="img/memories.jpg"><img src="img/memories.jpg" alt="记忆详情" width="17%"></a>
-    <a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="流程" width="17%"></a>
-    <a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="检索" width="17%"></a>
-    <a href="img/graph.jpg"><img src="img/graph.jpg" alt="记忆图谱" width="17%"></a>
-    <a href="img/activity.jpg"><img src="img/activity.jpg" alt="会话" width="17%"></a>
-</p>
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="记忆详情"></a><br><strong>记忆：</strong>保存了什么，以及背后的会话</td>
+    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="流程详情"></a><br><strong>流程：</strong>步骤、注意事项，以及复用是否有帮助</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="检索详情"></a><br><strong>检索：</strong>返回了什么，以及实际使用了什么</td>
+    <td width="50%" valign="top"><a href="img/sessions.jpg"><img src="img/sessions.jpg" alt="会话详情"></a><br><strong>会话：</strong>从激活到提交的完整调用记录</td>
+  </tr>
+</table>
 
 
 ## 支持的客户端
