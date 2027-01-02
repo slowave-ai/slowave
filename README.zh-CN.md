@@ -162,25 +162,25 @@ slowave dashboard
 - **追踪检索：** 查看请求、Slowave 实际返回的上下文，以及智能体报告的反馈。
 - **跟踪会话：** 从任意记忆、流程或检索打开其所属会话，按顺序查看 Slowave 调用、反馈和关联的记忆。
 - **探索记忆关联：** 浏览记忆之间的关系和联想。
-- **检查系统健康：** 查看数据库、后台维护、备份和本地服务。
+- **检查系统健康：** 查看数据库、后台维护和本地服务。
 
-概览页还能帮助你判断记忆循环是否在正常运转：现有多少记忆和流程，检索到的上下文被报告为已使用的频率，被标记为无关的比例，反馈是否被记录，以及记忆的创建、检索和使用随时间如何变化。
+概览页还能帮助你判断记忆循环是否在正常运转：现有多少记忆和流程，已评估的条目中有多大比例至少被使用过一次，反馈是否被记录，以及创建、检索和使用随时间如何变化。检索页和流程页会进一步细分结果被使用、未使用或无关的比例。使用情况由智能体报告。
 
 Slowave 还会显示通过所有 MCP 端点返回的上下文量的粗略估算，方便你留意记忆带来的开销。
 
 <p align="center">
-    <a href="img/overview.jpg"><img src="img/overview.jpg" alt="Slowave 仪表盘概览：记忆与流程总数、使用率、token 开销、任务采用率和跨客户端复用" width="90%"></a>
-    <br><em>概览页展示记忆是否真正被复用，以及在一个客户端中形成的知识如何被另一个客户端使用。</em>
+    <a href="img/overview.jpg"><img src="img/overview.jpg" alt="Slowave 仪表盘概览：记忆与流程总数、使用率、token 用量估算、任务采用率和跨客户端复用" width="90%"></a>
+    <br><em>概览页展示记忆是否真正被复用。在跨客户端矩阵中，行表示形成知识的客户端，列表示使用它的客户端。截图于 2027 年 1 月 2 日，因此 1 月的数据点仅涵盖两天。</em>
 </p>
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="记忆详情"></a><br><strong>记忆：</strong>保存了什么，以及背后的会话</td>
-    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="流程详情"></a><br><strong>流程：</strong>步骤、注意事项，以及复用是否有帮助</td>
+    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="记忆详情：一条已保存的事实、使用次数，以及创建或检索过它的会话"></a><br><strong>记忆：</strong>保存了什么、来自哪里，以及哪些任务检索过它</td>
+    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="流程详情：有序步骤、注意事项、适用条件，以及有帮助、无影响和有害的次数"></a><br><strong>流程：</strong>步骤、注意事项，以及复用是否有帮助</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="检索详情"></a><br><strong>检索：</strong>返回了什么，以及实际使用了什么</td>
-    <td width="50%" valign="top"><a href="img/sessions.jpg"><img src="img/sessions.jpg" alt="会话详情"></a><br><strong>会话：</strong>从激活到提交的完整调用记录</td>
+    <td width="50%" valign="top"><a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="检索详情：一个请求、返回的两条记忆和一个流程，以及每项是已使用、未使用还是无关"></a><br><strong>检索：</strong>返回了什么，以及实际使用了什么</td>
+    <td width="50%" valign="top"><a href="img/sessions.jpg"><img src="img/sessions.jpg" alt="会话详情：结果、验证，以及按顺序排列的激活、反馈和提交调用"></a><br><strong>会话：</strong>从激活到提交的完整调用记录</td>
   </tr>
 </table>
 
