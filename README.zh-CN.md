@@ -184,8 +184,8 @@ Slowave 还会显示通过所有 MCP 端点返回的上下文量的粗略估算�
     <td width="50%" valign="top"><a href="img/sessions.jpg"><img src="img/sessions.jpg" alt="会话详情：结果、验证，以及按顺序排列的激活、反馈和提交调用"></a><br><strong>会话：</strong>从激活到提交的完整调用记录</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="记忆详情：一条已保存的事实、使用次数，以及创建或检索过它的会话"></a><br><strong>记忆：</strong>保存了什么、来自哪里，以及哪些任务检索过它</td>
-    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="流程详情：有序步骤、注意事项、适用条件，以及有帮助、无影响和有害的次数"></a><br><strong>流程：</strong>步骤、注意事项，以及复用是否有帮助</td>
+    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="记忆详情：一条已保存的偏好、使用次数，以及创建或检索过它的会话"></a><br><strong>记忆：</strong>保存了什么、来自哪里，以及哪些任务检索过它</td>
+    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="流程详情：有序步骤、适用条件，以及有帮助、无影响和有害的次数"></a><br><strong>流程：</strong>步骤、适用条件，以及复用是否有帮助</td>
   </tr>
 </table>
 

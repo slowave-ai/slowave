@@ -184,8 +184,8 @@ Slowave also shows a rough estimate of the context returned through all MCP endp
     <td width="50%" valign="top"><a href="img/sessions.jpg"><img src="img/sessions.jpg" alt="Session detail: outcome, verification, and the activate, feedback and commit calls in order"></a><br><strong>Session: </strong>the full call log, from activation to commit</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="Memory detail: a saved fact, how often it was used, and the sessions that created or retrieved it"></a><br><strong>Memory: </strong>what was saved, where it came from, and the tasks that retrieved it</td>
-    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="Procedure detail: ordered steps, caveats, when it applies, and counts of helped, no effect and harmed"></a><br><strong>Procedure: </strong>steps, caveats, and whether reuse helped</td>
+    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="Memory detail: a saved preference, how often it was used, and the sessions that created or retrieved it"></a><br><strong>Memory: </strong>what was saved, where it came from, and the tasks that retrieved it</td>
+    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="Procedure detail: ordered steps, when it applies, and counts of helped, no effect and harmed"></a><br><strong>Procedure: </strong>steps, when they apply, and whether reuse helped</td>
   </tr>
 </table>
 
