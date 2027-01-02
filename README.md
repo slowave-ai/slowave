@@ -67,6 +67,11 @@ Over time, the way you work becomes reusable context for your agent.
 
 
 <p align="center">
+  <a href="img/cross-client.jpg"><img src="img/cross-client.jpg" alt="Cross-client reuse matrix: rows are the client that formed the knowledge, columns the client that used it. The largest flow is 292 uses from Claude Code to Codex." width="70%"></a>
+  <br><strong>What Claude Code learns, Codex can use.</strong><br><em>457 agent-reported reuses across clients in one developer's real history. Rows: where the knowledge was formed. Columns: where it was used.</em>
+</p>
+
+<p align="center">
   <sub><a href="#supported-clients">Platform coverage and setup details</a></sub>
 </p>
 
@@ -162,23 +167,27 @@ From the dashboard you can:
 - **Trace retrievals:** see the request, the context Slowave actually returned, and the feedback reported by the agent.
 - **Follow sessions:** open the session behind any memory, procedure, or retrieval and step through its ordered Slowave calls, feedback, and linked memories.
 - **Explore memory connections:** browse relationships and associations between memories.
-- **Check system health:** inspect the database, background maintenance, backups, and local services.
+- **Check system health:** inspect the database, background maintenance, and local services.
 
-The overview also helps answer whether the memory loop is working: how many memories and procedures exist, how often retrieved context is reported as used, how much is marked irrelevant, whether feedback is being recorded, and how creation, retrieval, and use change over time.
+The overview also helps answer whether the memory loop is working: how many memories and procedures exist, what share of the assessed ones has been used at least once, whether feedback is being recorded, and how creation, retrieval, and use change over time. The Retrieval and Procedures pages break down how often results were used, not used, or irrelevant. Use is reported by the agent.
 
 Slowave also shows a rough estimate of the context returned through all MCP endpoints, so you can keep an eye on memory overhead.
 
 <p align="center">
-    <a href="img/overview.jpg"><img src="img/overview.jpg" alt="Slowave local dashboard" width="90%"></a>
+    <a href="img/overview.jpg"><img src="img/overview.jpg" alt="Slowave dashboard overview: memory and procedure totals, usage rates, estimated token use, task adoption and cross-client reuse" width="90%"></a>
+    <br><em>The overview shows whether memory is being reused. In the cross-client matrix, rows are the client that formed the knowledge and columns the client that used it. Captured on 2 January 2027, so the January point covers two days.</em>
 </p>
 
-<p align="center">
-    <a href="img/memories.jpg"><img src="img/memories.jpg" alt="Memory detail" width="17%"></a>
-    <a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="Procedures" width="17%"></a>
-    <a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="Retrieval" width="17%"></a>
-    <a href="img/graph.jpg"><img src="img/graph.jpg" alt="Memory graph" width="17%"></a>
-    <a href="img/activity.jpg"><img src="img/activity.jpg" alt="Sessions" width="17%"></a>
-</p>
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="Retrieval detail: a request, the two memories and one procedure returned, and whether each was used, not used or irrelevant"></a><br><strong>Retrieval: </strong>what was returned, and what was actually used</td>
+    <td width="50%" valign="top"><a href="img/sessions.jpg"><img src="img/sessions.jpg" alt="Session detail: outcome, verification, and the activate, feedback and commit calls in order"></a><br><strong>Session: </strong>the full call log, from activation to commit</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="Memory detail: a saved preference, how often it was used, and the sessions that created or retrieved it"></a><br><strong>Memory: </strong>what was saved, where it came from, and the tasks that retrieved it</td>
+    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="Procedure detail: ordered steps, when it applies, and counts of helped, no effect and harmed"></a><br><strong>Procedure: </strong>steps, when they apply, and whether reuse helped</td>
+  </tr>
+</table>
 
 
 ## Supported clients
