@@ -67,6 +67,11 @@ Slowave 会保留有助于智能体达成目标的内容，弱化无益的内容
 
 
 <p align="center">
+  <a href="img/cross-client.jpg"><img src="img/cross-client.jpg" alt="跨客户端复用矩阵：行表示形成知识的客户端，列表示使用它的客户端。最大的流向是从 Claude Code 到 Codex，共 292 次使用。" width="70%"></a>
+  <br><strong>Claude Code 学到的，Codex 也能用。</strong><br><em>一位开发者真实历史中的 457 次跨客户端复用（由智能体报告）。行：知识形成之处；列：知识使用之处。</em>
+</p>
+
+<p align="center">
   <sub><a href="#支持的客户端">平台覆盖范围与设置详情</a></sub>
 </p>
 
@@ -175,12 +180,12 @@ Slowave 还会显示通过所有 MCP 端点返回的上下文量的粗略估算�
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="记忆详情：一条已保存的事实、使用次数，以及创建或检索过它的会话"></a><br><strong>记忆：</strong>保存了什么、来自哪里，以及哪些任务检索过它</td>
-    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="流程详情：有序步骤、注意事项、适用条件，以及有帮助、无影响和有害的次数"></a><br><strong>流程：</strong>步骤、注意事项，以及复用是否有帮助</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="img/retrieval.jpg"><img src="img/retrieval.jpg" alt="检索详情：一个请求、返回的两条记忆和一个流程，以及每项是已使用、未使用还是无关"></a><br><strong>检索：</strong>返回了什么，以及实际使用了什么</td>
     <td width="50%" valign="top"><a href="img/sessions.jpg"><img src="img/sessions.jpg" alt="会话详情：结果、验证，以及按顺序排列的激活、反馈和提交调用"></a><br><strong>会话：</strong>从激活到提交的完整调用记录</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="img/memories.jpg"><img src="img/memories.jpg" alt="记忆详情：一条已保存的事实、使用次数，以及创建或检索过它的会话"></a><br><strong>记忆：</strong>保存了什么、来自哪里，以及哪些任务检索过它</td>
+    <td width="50%" valign="top"><a href="img/procedures.jpg"><img src="img/procedures.jpg" alt="流程详情：有序步骤、注意事项、适用条件，以及有帮助、无影响和有害的次数"></a><br><strong>流程：</strong>步骤、注意事项，以及复用是否有帮助</td>
   </tr>
 </table>
 
